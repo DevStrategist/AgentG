@@ -1,0 +1,477 @@
+#!/usr/bin/env bash
+# KEYRING privileged helper. This is the only root entry point used by the
+# macOS strict CLI gate after `sudo keyring install`.
+set -u
+umask 022
+
+JAIL_USER="keyring-jail"
+JAIL_GROUP="keyring-jail"
+PROXY_USER="keyring-proxy"
+PROXY_GROUP="keyring-proxy"
+STATE_GROUP="keyring-state"
+ANCHOR_NAME="keyring"
+ANCHOR_FILE="/etc/pf.anchors/${ANCHOR_NAME}"
+ANCHOR_CONF="/etc/pf.${ANCHOR_NAME}.conf"
+HELPER_PATH="/usr/local/libexec/keyring-helper"
+SUDOERS_FILE="/etc/sudoers.d/keyring"
+PROXY_PID_FILE="/var/run/keyring-proxy.pid"
+PROXY_LOG_FILE="/var/log/keyring-proxy.log"
+PROXY_ENV_FILE="/var/lib/keyring/proxy.env"
+LOG="/var/log/keyring-helper.log"
+ALLOWED_BIN_PREFIXES=(/usr/local/bin /opt/homebrew/bin /usr/bin /usr/sbin /bin /sbin)
+
+j_ok()  { printf '{"ok":true,%s}\n' "$1"; exit 0; }
+j_err() { printf '{"ok":false,"error":"%s"}\n' "$1"; exit 1; }
+log()   { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*" >> "$LOG" 2>/dev/null || true; }
+
+[[ $EUID -eq 0 ]] || j_err "must_invoke_via_sudo"
+[[ "$(uname)" == "Darwin" ]] || j_err "darwin_only"
+
+valid_name() { [[ "${1:-}" =~ ^[a-zA-Z0-9._-]{1,64}$ ]]; }
+valid_port() { [[ "${1:-}" =~ ^[0-9]+$ ]] && (( $1 >= 1 && $1 <= 65535 )); }
+valid_user() { [[ "${1:-}" =~ ^[a-zA-Z0-9._-]{1,64}$ ]] && id "${1:-}" >/dev/null 2>&1; }
+valid_host() { [[ "${1:-}" =~ ^[a-zA-Z0-9.-]{1,253}$ ]]; }
+valid_bin() {
+  local p="${1:-}"
+  [[ "$p" =~ ^/[a-zA-Z0-9./_-]+$ ]] || return 1
+  [[ "$p" != *".."* ]] || return 1
+  for pref in "${ALLOWED_BIN_PREFIXES[@]}"; do
+    [[ "$p" == "$pref"/* ]] && return 0
+  done
+  return 1
+}
+
+create_user() {
+  local u="$1" g="$2" rn="$3"
+  if id "$u" >/dev/null 2>&1; then return 0; fi
+  local next_uid next_gid new_uid new_gid
+  next_uid=$(dscl . -list /Users UniqueID | awk '{print $2}' | sort -n | tail -1)
+  next_gid=$(dscl . -list /Groups PrimaryGroupID | awk '{print $2}' | sort -n | tail -1)
+  new_uid=$(( next_uid + 1 ))
+  new_gid=$(( next_gid + 1 ))
+  dscl . -create "/Groups/$g" >/dev/null
+  dscl . -create "/Groups/$g" PrimaryGroupID "$new_gid" >/dev/null
+  dscl . -create "/Groups/$g" RealName "$rn" >/dev/null
+  dscl . -create "/Users/$u" >/dev/null
+  dscl . -create "/Users/$u" UserShell /bin/sh >/dev/null
+  dscl . -create "/Users/$u" RealName "$rn" >/dev/null
+  dscl . -create "/Users/$u" UniqueID "$new_uid" >/dev/null
+  dscl . -create "/Users/$u" PrimaryGroupID "$new_gid" >/dev/null
+  dscl . -create "/Users/$u" NFSHomeDirectory /var/empty >/dev/null
+  log "created user $u uid=$new_uid gid=$new_gid"
+}
+ensure_jail_user() { create_user "$JAIL_USER" "$JAIL_GROUP" "KEYRING jailed processes"; }
+ensure_proxy_user() { create_user "$PROXY_USER" "$PROXY_GROUP" "KEYRING egress proxy"; }
+
+write_anchor() {
+  local port="$1"
+  local jail_uid proxy_uid
+  jail_uid=$(id -u "$JAIL_USER")
+  proxy_uid=$(id -u "$PROXY_USER")
+  mkdir -p /etc/pf.anchors
+  cat > "$ANCHOR_FILE" <<EOF
+# KEYRING pf anchor. Managed by keyring-helper.
+table <keyring_gated_ips> persist
+
+# Jail uid: may only reach the local KEYRING proxy.
+pass out quick proto tcp from any to 127.0.0.1 port $port user $jail_uid keep state
+pass out quick proto tcp from any to ::1       port $port user $jail_uid keep state
+
+# Browser-based CLI auth often completes through a localhost callback server
+# owned by the jailed CLI. Allow established loopback replies, but not new
+# jailed loopback connections to arbitrary local services.
+pass out quick proto tcp from any to 127.0.0.1 user $jail_uid flags A/A keep state
+pass out quick proto tcp from any to ::1       user $jail_uid flags A/A keep state
+
+block drop out quick proto tcp from any to any user $jail_uid
+block drop out quick proto udp from any to any user $jail_uid
+
+# Destination IP hardening: only the KEYRING proxy uid may reach gated IPs.
+pass  out quick proto tcp from any to <keyring_gated_ips> user $proxy_uid keep state
+block drop out quick proto tcp from any to <keyring_gated_ips>
+EOF
+  cat > "$ANCHOR_CONF" <<EOF
+anchor "$ANCHOR_NAME"
+load anchor "$ANCHOR_NAME" from "$ANCHOR_FILE"
+EOF
+}
+
+resolve_ips() {
+  local host="$1"
+  if command -v dig >/dev/null 2>&1; then
+    dig +short +time=3 +tries=1 A "$host" 2>/dev/null
+    dig +short +time=3 +tries=1 AAAA "$host" 2>/dev/null
+  elif command -v host >/dev/null 2>&1; then
+    host -W 3 -t A "$host" 2>/dev/null | awk '/has address/{print $NF}'
+    host -W 3 -t AAAA "$host" 2>/dev/null | awk '/has IPv6 address/{print $NF}'
+  fi
+}
+
+json_ip_array() {
+  local out="" ip
+  for ip in "$@"; do
+    [[ -n "$out" ]] && out+=","
+    out+="\"$ip\""
+  done
+  printf '%s' "$out"
+}
+
+auth_like_file() {
+  local file="${1:-}" base
+  [[ -f "$file" ]] || return 1
+  base=$(basename "$file")
+  case "$base" in
+    .netrc|.npmrc|credentials|credentials.json|auth.json|token|tokens.json|session.json|hosts.yml|hosts.yaml)
+      return 0
+      ;;
+    *token*|*auth*|*credential*|*secret*|*session*)
+      return 0
+      ;;
+  esac
+  grep -Eiq '"(accessToken|refreshToken|authToken|token|auth|apiKey|api_key|password|secret|credential|session)"[[:space:]]*:|(^|[[:space:]])(access[_-]?token|refresh[_-]?token|auth[_-]?token|token|api[_-]?key|password|secret|credential|session)[[:space:]]*[:=]' "$file"
+}
+
+auth_like_path() {
+  local target="${1:-}" f
+  if [[ -f "$target" ]]; then
+    auth_like_file "$target"
+    return $?
+  fi
+  [[ -d "$target" ]] || return 1
+  while IFS= read -r -d '' f; do
+    auth_like_file "$f" && return 0
+  done < <(find "$target" -type f -print0 2>/dev/null)
+  return 1
+}
+
+sync_config_back() {
+  local tmp_home="$1" invoker_home="$2" paths_csv="$3" invoker="$4"
+  local rel src dst
+  [[ -n "$paths_csv" ]] || return 0
+  IFS=',' read -ra rels <<< "$paths_csv"
+  for rel in "${rels[@]}"; do
+    rel="${rel## }"; rel="${rel%% }"
+    [[ -z "$rel" ]] && continue
+    case "$rel" in /*|*..*) j_err "bad_config_path" ;; esac
+    src="$tmp_home/$rel"; dst="$invoker_home/$rel"
+    [[ -e "$src" ]] || continue
+    mkdir -p "$(dirname "$dst")"
+    if [[ -e "$dst" ]] && auth_like_path "$dst" && ! auth_like_path "$src"; then
+      # preserve_auth_config: a jailed CLI may write notices, versions, or other
+      # metadata during read-only commands. Do not let an authless sandbox copy
+      # replace the user's real auth-bearing config for any registered CLI.
+      if [[ -d "$src" ]]; then
+        mkdir -p "$dst"
+        cp -R "$src/." "$dst/" 2>/dev/null || true
+      else
+        cp "$src" "$dst" 2>/dev/null || true
+      fi
+    else
+      rm -rf "$dst"
+      cp -R "$src" "$dst"
+    fi
+    chown -R "$invoker" "$dst"
+  done
+}
+
+install_proxy_env() {
+  local tmp="$1"
+  mkdir -p /var/lib/keyring
+  if [[ -s "$tmp" ]]; then
+    install -m 0640 -o root -g "$PROXY_GROUP" "$tmp" "$PROXY_ENV_FILE"
+  else
+    : > "$PROXY_ENV_FILE"
+    chown root:"$PROXY_GROUP" "$PROXY_ENV_FILE" 2>/dev/null || true
+    chmod 0640 "$PROXY_ENV_FILE" 2>/dev/null || true
+  fi
+}
+
+verb="${1:-}"; shift || true
+case "$verb" in
+  jail-up)
+    port="${1:-}"
+    valid_port "$port" || j_err "bad_port"
+    ensure_jail_user
+    ensure_proxy_user
+    write_anchor "$port"
+    pfctl -f "$ANCHOR_CONF" >/dev/null 2>&1 || j_err "pfctl_load_failed"
+    pfctl -E >/dev/null 2>&1 || true
+    log "jail-up port=$port"
+    j_ok "\"jail\":\"up\",\"port\":$port,\"jail_user\":\"$JAIL_USER\",\"proxy_user\":\"$PROXY_USER\""
+    ;;
+
+  jail-down)
+    pfctl -a "$ANCHOR_NAME" -F all >/dev/null 2>&1 || true
+    rm -f "$ANCHOR_FILE" "$ANCHOR_CONF"
+    pfctl -f /etc/pf.conf >/dev/null 2>&1 || true
+    log "jail-down"
+    j_ok "\"jail\":\"down\""
+    ;;
+
+  jail-status)
+    jail_user=false; proxy_user=false; anchor=false; rules=0; default_deny=false
+    id "$JAIL_USER" >/dev/null 2>&1 && jail_user=true
+    id "$PROXY_USER" >/dev/null 2>&1 && proxy_user=true
+    [[ -f "$ANCHOR_FILE" ]] && anchor=true
+    if pfctl -a "$ANCHOR_NAME" -s rules >/dev/null 2>&1; then
+      rules=$(pfctl -a "$ANCHOR_NAME" -s rules 2>/dev/null | wc -l | tr -d ' ')
+      # default-deny is live only if the LOADED ruleset blocks all jail-uid egress
+      pfctl -a "$ANCHOR_NAME" -s rules 2>/dev/null | grep -q "block drop out quick proto tcp from any to any" && default_deny=true
+    fi
+    j_ok "\"jail_user\":$jail_user,\"proxy_user\":$proxy_user,\"anchor\":$anchor,\"rule_count\":$rules,\"default_deny\":$default_deny"
+    ;;
+
+  jail-counters)
+    # Packet counters on the jail's default-deny rules — the dashboard server diffs these to
+    # surface bypass attempts (a jailed process trying to reach the network without the proxy).
+    out=$(pfctl -a "$ANCHOR_NAME" -v -s rules 2>/dev/null) || j_err "pfctl_failed"
+    tcp=$(printf '%s\n' "$out" | awk '/^block drop out quick proto tcp from any to any/{want=1;next} want{for(i=1;i<=NF;i++) if($i=="Packets:"){print $(i+1); exit}}')
+    udp=$(printf '%s\n' "$out" | awk '/^block drop out quick proto udp from any to any/{want=1;next} want{for(i=1;i<=NF;i++) if($i=="Packets:"){print $(i+1); exit}}')
+    j_ok "\"tcp_blocked\":${tcp:-0},\"udp_blocked\":${udp:-0}"
+    ;;
+
+  ca-setup)
+    ca_dir="/var/lib/keyring/ca"
+    cert="$ca_dir/keyring-ca.crt"
+    key="$ca_dir/keyring-ca.key"
+    cnf="$ca_dir/ca-openssl.cnf"
+    mkdir -p "$ca_dir"
+    if [[ ! -f "$cert" || ! -f "$key" ]]; then
+      command -v openssl >/dev/null 2>&1 || j_err "openssl_not_found"
+      printf '%s\n' \
+        '[req]' 'distinguished_name=dn' 'x509_extensions=v3_ca' 'prompt=no' \
+        '[dn]' 'CN=KEYRING Local CA' 'O=KEYRING' \
+        '[v3_ca]' 'basicConstraints=critical,CA:TRUE,pathlen:0' 'keyUsage=critical,keyCertSign,cRLSign' > "$cnf"
+      openssl req -x509 -newkey rsa:2048 -nodes -keyout "$key" -out "$cert" -days 3650 -config "$cnf" >/dev/null 2>&1 || j_err "ca_generate_failed"
+    fi
+    # The runtime proxy (keyring-proxy) must be able to read the key to mint leaves.
+    ensure_proxy_user
+    chown -R "$PROXY_USER:$PROXY_GROUP" "$ca_dir" 2>/dev/null || true
+    chmod 700 "$ca_dir"; chmod 600 "$key"; chmod 644 "$cert"
+    security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "$cert" >/dev/null 2>&1 || j_err "keychain_add_failed"
+    log "ca-setup dir=$ca_dir"
+    j_ok "\"cert\":\"$cert\",\"installed\":true"
+    ;;
+
+  ca-uninstall)
+    security delete-certificate -c "KEYRING Local CA" /Library/Keychains/System.keychain >/dev/null 2>&1 || true
+    rm -rf /var/lib/keyring/ca 2>/dev/null || true
+    log "ca-uninstall"
+    j_ok "\"removed\":true"
+    ;;
+
+  proxy-start)
+    task="${1:-}"; port="${2:-}"
+    valid_name "$task" || j_err "bad_task"
+    valid_port "$port" || j_err "bad_port"
+    ensure_proxy_user
+    if [[ -f "$PROXY_PID_FILE" ]]; then
+      old=$(cat "$PROXY_PID_FILE" 2>/dev/null || true)
+      if [[ -n "$old" ]] && kill -0 "$old" 2>/dev/null; then kill "$old" 2>/dev/null || true; sleep 0.3; fi
+    fi
+    bundle="/usr/local/lib/keyring"
+    [[ -f "$bundle/bin/keyring" ]] || j_err "bundle_missing_run_install"
+    node_bin=$(command -v node 2>/dev/null || true)
+    if [[ ! -x "$node_bin" ]]; then
+      for cand in /opt/homebrew/bin/node /usr/local/bin/node /usr/bin/node; do
+        [[ -x "$cand" ]] && node_bin="$cand" && break
+      done
+    fi
+    [[ -x "$node_bin" ]] || j_err "node_not_found"
+    state_file="${KEYRING_STATE:-/var/lib/keyring/state.json}"
+    # State must be writable by the proxy + the operator (keyring-state group) but never by the
+    # sandboxed keyring-jail agent. setgid dir so atomic-write temp/lock files inherit the group.
+    install -d -m 2770 -o root -g "$STATE_GROUP" "$(dirname "$state_file")" 2>/dev/null || true
+    if [[ ! -f "$state_file" ]]; then
+      install -m 0660 -o root -g "$STATE_GROUP" /dev/null "$state_file" 2>/dev/null || { touch "$state_file"; chmod 0660 "$state_file"; }
+    else
+      chgrp "$STATE_GROUP" "$state_file" 2>/dev/null || true
+      chmod 0660 "$state_file" 2>/dev/null || true
+    fi
+    touch "$PROXY_LOG_FILE" 2>/dev/null || true
+    chown "$PROXY_USER:$PROXY_GROUP" "$PROXY_LOG_FILE" 2>/dev/null || true
+
+    proxy_env_tmp=$(mktemp /tmp/keyring-proxy-env.XXXXXX)
+    if [[ ! -t 0 ]]; then cat > "$proxy_env_tmp"; else : > "$proxy_env_tmp"; fi
+    install_proxy_env "$proxy_env_tmp"
+    rm -f "$proxy_env_tmp"
+
+    cd "$bundle" || j_err "bundle_cd_failed"
+    nohup sudo -u "$PROXY_USER" env KEYRING_ENV_FILE="$PROXY_ENV_FILE" KEYRING_PROXY_PORT="$port" KEYRING_TASK="$task" KEYRING_STATE="$state_file" \
+      "$node_bin" "$bundle/bin/keyring" proxy --task "$task" --port "$port" >> "$PROXY_LOG_FILE" 2>&1 &
+    pid=$!
+    sleep 0.6
+    kill -0 "$pid" 2>/dev/null || j_err "proxy_died_immediately_check_log"
+    echo "$pid" > "$PROXY_PID_FILE"
+    log "proxy-start pid=$pid task=$task port=$port"
+    j_ok "\"pid\":$pid,\"task\":\"$task\",\"port\":$port,\"running_as\":\"$PROXY_USER\""
+    ;;
+
+  proxy-stop)
+    if [[ ! -f "$PROXY_PID_FILE" ]]; then j_ok "\"running\":false"; fi
+    pid=$(cat "$PROXY_PID_FILE" 2>/dev/null || true)
+    if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+      kill "$pid" 2>/dev/null || true
+      rm -f "$PROXY_PID_FILE"
+      log "proxy-stop pid=$pid"
+      j_ok "\"running\":true,\"killed_pid\":$pid"
+    fi
+    rm -f "$PROXY_PID_FILE"
+    j_ok "\"running\":false"
+    ;;
+
+  proxy-status)
+    pid=""
+    [[ -f "$PROXY_PID_FILE" ]] && pid=$(cat "$PROXY_PID_FILE" 2>/dev/null || true)
+    alive=false
+    [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null && alive=true
+    j_ok "\"alive\":$alive,\"pid\":${pid:-null},\"user\":\"$PROXY_USER\""
+    ;;
+
+  add-host-block)
+    host="${1:-}"
+    valid_host "$host" || j_err "bad_host"
+    added=()
+    while IFS= read -r ip; do
+      [[ "$ip" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ || "$ip" == *:* ]] || continue
+      pfctl -a "$ANCHOR_NAME" -t keyring_gated_ips -T add "$ip" >/dev/null 2>&1 || true
+      added+=("$ip")
+    done < <(resolve_ips "$host")
+    log "add-host-block host=$host ips=${#added[@]}"
+    j_ok "\"host\":\"$host\",\"ips\":[$(json_ip_array "${added[@]}")],\"count\":${#added[@]}"
+    ;;
+
+  remove-host-block)
+    host="${1:-}"
+    valid_host "$host" || j_err "bad_host"
+    removed=0
+    while IFS= read -r ip; do
+      [[ "$ip" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ || "$ip" == *:* ]] || continue
+      if pfctl -a "$ANCHOR_NAME" -t keyring_gated_ips -T delete "$ip" >/dev/null 2>&1; then removed=$((removed + 1)); fi
+    done < <(resolve_ips "$host")
+    log "remove-host-block host=$host removed=$removed"
+    j_ok "\"host\":\"$host\",\"removed\":$removed"
+    ;;
+
+  list-host-blocks)
+    out=$(pfctl -a "$ANCHOR_NAME" -t keyring_gated_ips -T show 2>/dev/null | awk '{gsub(/^[ \t]+/,"",$0); print "\""$0"\""}' | paste -sd, -)
+    j_ok "\"ips\":[${out:-}]"
+    ;;
+
+  flush-host-blocks)
+    pfctl -a "$ANCHOR_NAME" -t keyring_gated_ips -T flush >/dev/null 2>&1 || true
+    log "flush-host-blocks"
+    j_ok "\"flushed\":true"
+    ;;
+
+  shim-install)
+    cli="${1:-}"; bin="${2:-}"; port="${3:-}"; invoker="${4:-}"
+    valid_name "$cli" || j_err "bad_cli_name"
+    valid_bin "$bin" || j_err "bad_bin_path"
+    valid_port "$port" || j_err "bad_port"
+    valid_user "$invoker" || j_err "bad_invoker_user"
+    id "$JAIL_USER" >/dev/null 2>&1 || j_err "jail_user_missing_run_install"
+    real="${bin}.keyring-real"
+    [[ -e "$bin" ]] || j_err "binary_not_found"
+    [[ -e "$real" ]] && j_err "already_shimmed"
+    if head -1 "$bin" 2>/dev/null | grep -q "KEYRING shim"; then j_err "binary_is_already_a_shim"; fi
+    mv "$bin" "$real" || j_err "move_failed"
+    chown "$JAIL_USER:$JAIL_GROUP" "$real"
+    chmod 700 "$real"
+    cat > "$bin" <<EOF
+#!/bin/sh
+# KEYRING shim for $cli. Generated by keyring-helper.
+exec /usr/local/bin/keyring run -- "$real" "\$@"
+EOF
+    chown root:wheel "$bin"
+    chmod 755 "$bin"
+    log "shim-install cli=$cli bin=$bin port=$port invoker=$invoker"
+    j_ok "\"cli\":\"$cli\",\"bin\":\"$bin\",\"real\":\"$real\",\"port\":$port,\"mode\":\"strict\""
+    ;;
+
+  shim-uninstall)
+    cli="${1:-}"; bin="${2:-}"
+    valid_name "$cli" || j_err "bad_cli_name"
+    valid_bin "$bin" || j_err "bad_bin_path"
+    real="${bin}.keyring-real"
+    [[ -e "$real" ]] || j_err "real_binary_missing"
+    if [[ -f "$bin" ]] && ! head -3 "$bin" 2>/dev/null | grep -q "KEYRING shim"; then j_err "not_a_keyring_shim"; fi
+    rm -f "$bin"
+    mv "$real" "$bin" || j_err "restore_failed"
+    chown root:wheel "$bin" 2>/dev/null || true
+    chmod 755 "$bin"
+    log "shim-uninstall cli=$cli bin=$bin"
+    j_ok "\"cli\":\"$cli\",\"bin\":\"$bin\""
+    ;;
+
+  run)
+    invoker="${1:-}"; shift || j_err "missing_invoker"
+    paths_csv="${1:-}"; shift || j_err "missing_paths"
+    port="${1:-}"; shift || j_err "missing_port"
+    userinfo="${1:-}"; shift || j_err "missing_userinfo"
+    bin="${1:-}"; shift || j_err "missing_bin"
+    # per-connection agent identity as proxy credentials (agentId:hmac-token, URL-encoded).
+    # Empty = no agent bound; the connection is honestly unidentified.
+    if [[ -n "$userinfo" ]]; then
+      [[ "$userinfo" =~ ^[A-Za-z0-9._~%:-]+$ ]] || j_err "bad_proxy_userinfo"
+    fi
+    valid_user "$invoker" || j_err "bad_invoker_user"
+    valid_port "$port" || j_err "bad_port"
+    valid_bin "$bin" || j_err "bad_bin_path"
+    [[ -x "$bin" ]] || j_err "bin_not_executable"
+    id "$JAIL_USER" >/dev/null 2>&1 || j_err "jail_user_missing_run_install"
+    invoker_home=$(dscl . -read "/Users/$invoker" NFSHomeDirectory 2>/dev/null | awk '{print $2}')
+    [[ -n "$invoker_home" && -d "$invoker_home" ]] || j_err "invoker_home_not_found"
+    tmp_home=$(mktemp -d "/var/folders/keyring-run-XXXXXX")
+    chmod 750 "$tmp_home"
+    chown "$JAIL_USER:$JAIL_GROUP" "$tmp_home"
+    cleanup() { rm -rf "$tmp_home" 2>/dev/null || true; }
+    trap cleanup EXIT INT TERM HUP
+    if [[ -n "$paths_csv" ]]; then
+      IFS=',' read -ra rels <<< "$paths_csv"
+      for rel in "${rels[@]}"; do
+        rel="${rel## }"; rel="${rel%% }"
+        [[ -z "$rel" ]] && continue
+        case "$rel" in /*|*..*) j_err "bad_config_path" ;; esac
+        src="$invoker_home/$rel"; dst="$tmp_home/$rel"
+        [[ -e "$src" ]] || continue
+        mkdir -p "$(dirname "$dst")"
+        cp -R "$src" "$dst"
+        chown -R "$JAIL_USER:$JAIL_GROUP" "$dst"
+      done
+    fi
+    log "run invoker=$invoker bin=$bin paths=$paths_csv home=$tmp_home agent=${agent_id:-none}"
+    cd "$tmp_home" || j_err "cd_failed"
+    proxy_url="http://127.0.0.1:$port"
+    [[ -n "$userinfo" ]] && proxy_url="http://${userinfo}@127.0.0.1:$port"
+    agent_id="${userinfo%%:*}"
+    sudo -u "$JAIL_USER" env -i HOME="$tmp_home" \
+      PATH="/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" \
+      HTTPS_PROXY="$proxy_url" HTTP_PROXY="$proxy_url" \
+      NO_PROXY="localhost,127.0.0.1,::1" KEYRING_PROXIED=1 KEYRING_INVOKER="$invoker" \
+      ${agent_id:+KEYRING_AGENT_ID="$agent_id"} \
+      "$bin" "$@"
+    rc=$?
+    sync_config_back "$tmp_home" "$invoker_home" "$paths_csv" "$invoker"
+    cleanup
+    exit $rc
+    ;;
+
+  self-uninstall)
+    pfctl -a "$ANCHOR_NAME" -F all >/dev/null 2>&1 || true
+    rm -f "$ANCHOR_FILE" "$ANCHOR_CONF"
+    pfctl -f /etc/pf.conf >/dev/null 2>&1 || true
+    if id "$JAIL_USER" >/dev/null 2>&1; then dscl . -delete "/Users/$JAIL_USER" 2>/dev/null || true; fi
+    if id "$PROXY_USER" >/dev/null 2>&1; then dscl . -delete "/Users/$PROXY_USER" 2>/dev/null || true; fi
+    dscl . -delete "/Groups/$JAIL_GROUP" 2>/dev/null || true
+    dscl . -delete "/Groups/$PROXY_GROUP" 2>/dev/null || true
+    rm -f "$SUDOERS_FILE"
+    log "self-uninstall"
+    ( sleep 1; rm -f "$HELPER_PATH" ) &
+    j_ok "\"uninstalled\":true"
+    ;;
+
+  *)
+    j_err "unknown_verb"
+    ;;
+esac

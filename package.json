@@ -1,0 +1,19 @@
+{
+  "name": "keyring",
+  "version": "0.1.0",
+  "description": "Guard your AI agents' CLI calls with Valiron trust ratings + Slack approvals.",
+  "bin": {
+    "keyring": "bin/keyring"
+  },
+  "scripts": {
+    "setup": "bash demo/setup.sh",
+    "stop": "bash demo/stop.sh",
+    "demo:tests": "bash demo/agent-tests.sh",
+    "demo:simple": "bash demo/simple-test.sh",
+    "demo": "bash demo/run-valiron-demo.sh",
+    "serve": "node bin/keyring serve",
+    "start": "node bin/keyring serve",
+    "test": "node test/core.test.js && node test/observations.test.js && node test/machine-egress.test.js && node test/machine-governance.test.js && node test/grants.test.js && node test/identity.test.js && node test/trust.test.js && node test/valiron.test.js && node test/store.test.js && node test/slack.test.js && node test/server.test.js && node test/proxy.test.js && node test/unknown-host.test.js && node test/payload-policy.test.js && node test/extract.test.js && node test/ca.test.js && node test/mitm.test.js && node test/proxy-inspect.test.js && node test/redirect.test.js && node test/dashboard-a11y.test.js"
+  },
+  "license": "PolyForm-Noncommercial-1.0.0"
+}

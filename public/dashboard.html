@@ -1,0 +1,1178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent.G</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2337352f'/%3E%3Ctext x='12' y='17' font-size='13' font-weight='800' font-family='sans-serif' fill='white' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#ffffff; --bg-soft:#fbfbfa; --bg-sink:#f7f7f5;
+  --ink:#37352f; --ink-2:#6b6862; --ink-3:#73716a; --ink-4:#94928a;
+  --line:rgba(55,53,47,.09); --line-2:rgba(55,53,47,.14); --hover:rgba(55,53,47,.045);
+  --green:#1f7a4d; --green-soft:#eaf3ee; --green-ink:#1d6b46;
+  --red:#c0392b; --red-soft:#fbecea; --red-ink:#a8362a;
+  --amber:#9a6a06; --amber-soft:#f8f0db; --amber-ink:#8a5f08;
+  --blue:#3a6ea5; --blue-soft:#eef3f8;
+  --shadow-sm:0 1px 2px rgba(15,15,15,.04),0 1px 1px rgba(15,15,15,.03);
+  --shadow:0 1px 3px rgba(15,15,15,.05),0 8px 24px -14px rgba(15,15,15,.28);
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+  --sans:'Hanken Grotesk',-apple-system,BlinkMacSystemFont,sans-serif;
+  --rail:236px; --maxw:760px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:var(--sans);color:var(--ink);background:var(--bg);font-size:14.5px;line-height:1.5;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow:hidden;letter-spacing:-.006em}
+.mono{font-family:var(--mono);font-feature-settings:"zero"}
+button{font-family:inherit;letter-spacing:inherit}
+::selection{background:rgba(31,122,77,.16)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:4px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+/* shell */
+.app{display:grid;grid-template-columns:var(--rail) 1fr;height:100vh;height:100dvh}
+
+/* sidebar — calm, Notion-like */
+.rail{background:var(--bg-soft);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;padding:0}
+.brand{display:flex;align-items:center;gap:10px;padding:18px 16px 14px}
+.glyph{width:26px;height:26px;border-radius:7px;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:800;font-size:13px;flex:none;position:relative}
+.glyph::after{content:"";position:absolute;right:-2px;bottom:-2px;width:8px;height:8px;border-radius:50%;background:var(--green);border:2px solid var(--bg-soft)}
+.brand b{font-size:14.5px;font-weight:700;letter-spacing:-.02em}
+.brand small{display:block;font-size:11px;color:var(--ink-3);font-weight:500;margin-top:-1px}
+.nav{padding:4px 8px;display:flex;flex-direction:column;gap:1px}
+.nav button{display:flex;align-items:center;gap:9px;padding:6px 8px;border:0;border-radius:6px;background:transparent;width:100%;text-align:left;color:var(--ink-2);font-size:13.5px;font-weight:500;
+  cursor:pointer;user-select:none;transition:background .12s,color .12s}
+.nav button svg{width:16px;height:16px;opacity:.65;flex:none}
+.nav button .ct{margin-left:auto;font-size:12px;color:var(--ink-3);min-width:16px;text-align:right;transition:color .2s}
+.nav button:hover{background:var(--hover)}
+.nav button.on{background:rgba(55,53,47,.07);color:var(--ink)}
+.nav button.on svg{opacity:.95}
+.nav button .ct.alert{color:var(--amber-ink);font-weight:700}
+.rail-foot{margin-top:auto;padding:12px 14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:9px}
+.sl{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink-2)}
+.sl .d{width:6px;height:6px;border-radius:50%;background:var(--ink-4);flex:none;transition:background .3s}
+.sl .d.ok{background:var(--green)} .sl .d.warn{background:var(--amber)} .sl .d.off{background:var(--red)}
+.sl .v{margin-left:auto;color:var(--ink-3);font-size:11.5px}
+
+/* main */
+.main{min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--bg)}
+.bar{display:flex;align-items:center;gap:12px;padding:13px 24px;border-bottom:1px solid var(--line);min-height:52px}
+.bar .ttl{font-size:13.5px;font-weight:600;color:var(--ink)}
+.bar .heartbeat{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ink-3);margin-left:auto;font-weight:500}
+.bar .heartbeat .hb{width:6px;height:6px;border-radius:50%;background:var(--green);opacity:.4;transition:opacity .25s}
+.bar .heartbeat .hb.beat{opacity:1}
+.bar .heartbeat .hb.off{background:var(--amber);opacity:1}
+.bar .clock{font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden}
+.scroll::-webkit-scrollbar{width:10px}
+.scroll::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:8px;border:3px solid var(--bg)}
+.wrap{max-width:var(--maxw);margin:0 auto;padding:34px 24px 80px}
+.wrap.wide{max-width:1040px}
+
+/* headings */
+.h-eyebrow{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3)}
+.h1{font-size:26px;font-weight:800;letter-spacing:-.03em;margin:2px 0 0}
+.h-sub{color:var(--ink-2);font-size:14px;margin:8px 0 0;max-width:56ch}
+.head{margin-bottom:26px}
+
+/* summary strip — one calm proportion bar */
+.summary{display:flex;align-items:center;gap:22px;padding:0 2px 22px;border-bottom:1px solid var(--line);margin-bottom:26px}
+.sumstat{display:flex;flex-direction:column;gap:3px}
+.sumstat .n{font-size:21px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1;transition:color .3s}
+.sumstat .l{font-size:12px;color:var(--ink-3);font-weight:500}
+.sumstat.held .n{color:var(--amber-ink)} .sumstat.pass .n{color:var(--green-ink)}
+.sumbar{flex:1;height:6px;border-radius:6px;background:var(--bg-sink);overflow:hidden;display:flex;min-width:120px}
+.sumbar i{height:100%;transition:width .6s cubic-bezier(.2,.7,.2,1)}
+.sumbar .p{background:var(--green)} .sumbar .h{background:var(--amber)} .sumbar .d{background:var(--red)}
+
+/* focal decision — the centerpiece */
+.focalwrap{transition:opacity .32s ease;margin-bottom:34px}
+.focalwrap.swap{opacity:0}
+.focal{border:1px solid var(--line-2);border-radius:16px;background:var(--bg);box-shadow:var(--shadow);overflow:hidden}
+.focal.await{border-color:rgba(154,106,6,.34)}
+.focal-top{display:flex;align-items:center;gap:10px;padding:15px 22px;border-bottom:1px solid var(--line)}
+.statetag{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--ink-2)}
+.statetag .d{width:7px;height:7px;border-radius:50%}
+.statetag.await{color:var(--amber-ink)} .statetag.await .d{background:var(--amber);box-shadow:0 0 0 0 rgba(154,106,6,.4);animation:halo 2.4s infinite}
+.statetag.pass{color:var(--green-ink)} .statetag.pass .d{background:var(--green)}
+.statetag.deny{color:var(--red-ink)} .statetag.deny .d{background:var(--red)}
+@keyframes halo{0%{box-shadow:0 0 0 0 rgba(154,106,6,.36)}70%{box-shadow:0 0 0 6px rgba(154,106,6,0)}100%{box-shadow:0 0 0 0 rgba(154,106,6,0)}}
+.focal-top .meta{margin-left:auto;display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--ink-3)}
+.focal-top .meta .exp{font-variant-numeric:tabular-nums}
+.focal-top .meta .exp.soon{color:var(--amber-ink);font-weight:600}
+.focal-body{padding:24px 26px 8px}
+.intent{font-size:25px;font-weight:800;letter-spacing:-.035em;line-height:1.22;margin:0 0 16px}
+.intent .v{color:var(--ink)}
+.intent .v.destructive{color:var(--red-ink)} .intent .v.mutating{color:var(--amber-ink)} .intent .v.read{color:var(--blue)}
+.tags{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:22px}
+.tag{font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:6px;letter-spacing:.01em;display:inline-flex;align-items:center;gap:6px}
+.tag.destructive{color:var(--red-ink);background:var(--red-soft)}
+.tag.mutating{color:var(--amber-ink);background:var(--amber-soft)}
+.tag.read{color:var(--blue);background:var(--blue-soft)}
+.tag.plain{color:var(--ink-2);background:var(--bg-sink)}
+
+/* properties — Notion-style, calm density */
+.props{display:grid;grid-template-columns:1fr;gap:0;margin-bottom:26px}
+.prop{display:grid;grid-template-columns:120px 1fr;gap:14px;padding:9px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.prop:last-child{border-bottom:0}
+.prop .pk{font-size:13px;color:var(--ink-3);font-weight:500;display:flex;align-items:center;gap:7px}
+.prop .pk svg{width:14px;height:14px;opacity:.6}
+.prop .pv{font-size:14px;color:var(--ink);word-break:break-word}
+.prop .pv.mono{font-family:var(--mono);font-size:13px;line-height:1.5}
+.prop .pv .muted{color:var(--ink-3)}
+.prop .pv .unid{color:var(--amber-ink);font-weight:600}
+
+/* raw request — the evidence behind the decoded sentence, on disclosure */
+details.raw{margin:-8px 0 24px}
+details.raw summary{cursor:pointer;font-size:12.5px;color:var(--ink-3);font-weight:500;user-select:none;width:fit-content;padding:2px 4px;border-radius:5px}
+details.raw summary:hover{color:var(--ink-2);background:var(--hover)}
+details.raw pre{margin:10px 0 0;font-family:var(--mono);font-size:12px;line-height:1.55;background:var(--bg-sink);border-radius:8px;padding:12px 14px;overflow:auto;max-height:280px;white-space:pre-wrap;word-break:break-word}
+
+/* policy stepper — horizontal, visual not textual */
+.stepper{margin-bottom:6px}
+.stepper .lbl{font-size:12px;color:var(--ink-3);font-weight:600;letter-spacing:.04em;text-transform:uppercase;margin-bottom:14px}
+.track{display:grid;grid-template-columns:repeat(var(--steps,4),1fr);position:relative}
+.track::before{content:"";position:absolute;left:8%;right:8%;top:8px;height:2px;background:var(--line-2)}
+.snode{display:flex;flex-direction:column;align-items:center;gap:8px;position:relative;z-index:1;text-align:center}
+.snode .dot{width:18px;height:18px;border-radius:50%;background:var(--bg);border:2px solid var(--ink-4);display:grid;place-items:center;transition:all .3s}
+.snode .dot svg{width:10px;height:10px;color:#fff;opacity:0}
+.snode.done .dot{background:var(--green);border-color:var(--green)} .snode.done .dot svg{opacity:1}
+.snode.hold .dot{background:var(--amber);border-color:var(--amber)}
+.snode.deny .dot{background:var(--red);border-color:var(--red)}
+.snode.skip .dot{border-style:dashed;background:var(--bg-soft)}
+.snode .st{font-size:12px;font-weight:600;color:var(--ink)}
+.snode .sd{font-size:11px;color:var(--ink-3);line-height:1.3;max-width:15ch}
+.snode.future .st{color:var(--ink-3)}
+
+/* action — front and center */
+.focal-act{padding:22px 26px 24px;border-top:1px solid var(--line);background:var(--bg-soft)}
+.acts{display:flex;gap:12px;justify-content:center}
+.btn{font-size:14.5px;font-weight:700;border-radius:10px;padding:13px 30px;cursor:pointer;border:1px solid transparent;transition:.14s;display:inline-flex;align-items:center;justify-content:center;gap:9px;letter-spacing:-.01em}
+.btn:active{transform:translateY(1px)}
+.btn.approve{background:var(--green);color:#fff;min-width:200px;box-shadow:0 6px 16px -8px rgba(31,122,77,.6)}
+.btn.approve:hover{background:var(--green-ink)}
+.btn.deny{background:var(--bg);color:var(--ink-2);border-color:var(--line-2);min-width:120px}
+.btn.deny:hover{color:var(--red-ink);border-color:rgba(192,57,43,.4);background:var(--red-soft)}
+/* destructive risk inverts the weight: stopping is primary, approving asks twice */
+.acts.danger .btn.deny{background:var(--ink);color:#fff;border-color:transparent;min-width:200px;box-shadow:0 6px 16px -8px rgba(55,53,47,.55)}
+.acts.danger .btn.deny:hover{background:#26241f;color:#fff}
+.acts.danger .btn.approve{background:var(--bg);color:var(--red-ink);border-color:rgba(192,57,43,.35);min-width:160px;box-shadow:none}
+.acts.danger .btn.approve:hover{background:var(--red-soft)}
+.acts.danger .btn.approve.armed{background:var(--red);color:#fff;border-color:transparent}
+/* one green on screen: protecting a CLI is quiet, Approve keeps the color */
+.btn.protect{background:var(--bg);color:var(--ink-2);border-color:var(--line-2)}
+.btn.protect:hover{color:var(--green-ink);border-color:rgba(31,122,77,.4);background:var(--green-soft)}
+/* graduated trust: the dropdown next to Approve once */
+.actmore{position:relative;display:inline-flex}
+.btn.more{min-width:0;padding:13px 11px;background:var(--bg);color:var(--ink-2);border-color:var(--line-2)}
+.btn.more:hover{color:var(--ink);background:var(--hover)}
+.btn.more svg{width:14px;height:14px}
+.menu{position:absolute;bottom:calc(100% + 8px);right:0;background:var(--bg);border:1px solid var(--line-2);border-radius:10px;box-shadow:var(--shadow);padding:5px;min-width:300px;z-index:30;display:none;text-align:left}
+.menu.open{display:block}
+.menu button{display:block;width:100%;text-align:left;border:0;background:transparent;border-radius:7px;padding:9px 11px;cursor:pointer;font-family:inherit;letter-spacing:inherit}
+.menu button:hover{background:var(--hover)}
+.menu .mt{display:block;font-size:13.5px;font-weight:600;color:var(--ink)}
+.menu .md{display:block;font-size:11.5px;color:var(--ink-3);margin-top:2px;line-height:1.4}
+.grow{display:grid;grid-template-columns:auto 1fr auto auto;gap:14px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line)}
+.grow:last-child{border-bottom:0}
+.grow .gname{font-family:var(--mono);font-size:13.5px;font-weight:500}
+.grow .gmeta{font-size:12.5px;color:var(--ink-3)}
+.grow .gmeta b{color:var(--ink-2);font-weight:600}
+.grow .gexp{font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.signed{text-align:center;font-size:11.5px;color:var(--ink-3);margin-top:13px;display:flex;align-items:center;justify-content:center;gap:7px}
+.signed svg{width:12px;height:12px;opacity:.55}
+.resolved{padding:16px 26px;border-top:1px solid var(--line);font-size:13.5px;color:var(--ink-2);display:flex;align-items:center;gap:9px;background:var(--bg-soft)}
+.resolved .why{color:var(--ink-3)}
+
+/* all-clear */
+.clear{text-align:center;padding:40px 24px}
+.clear .ring{width:46px;height:46px;border-radius:50%;background:var(--green-soft);display:grid;place-items:center;margin:0 auto 14px}
+.clear .ring svg{width:22px;height:22px;color:var(--green)}
+.clear h2{margin:0 0 5px;font-size:17px;font-weight:700;letter-spacing:-.02em}
+.clear p{margin:0;color:var(--ink-3);font-size:13.5px}
+.clear .lastlink{margin-top:14px;border:0;background:transparent;cursor:pointer;font-family:inherit;font-size:12.5px;color:var(--ink-3);padding:4px 9px;border-radius:6px}
+.clear .lastlink:hover{background:var(--hover);color:var(--ink-2)}
+.clear .lastlink b{color:var(--ink-2);font-weight:600}
+
+/* decisions as a deck: the verdict card holds the top, history turns on its own wheel below.
+   Clicking a past decision loads it into the always-visible card — no scrolling back up. */
+#view.fill{height:100%}
+.deck{height:100%;display:flex;flex-direction:column;min-height:0;padding-bottom:20px}
+.deck .head{margin-bottom:18px;flex:none}
+.deck .summary{flex:none;padding-bottom:18px;margin-bottom:20px}
+.deck #focalmount{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;border-radius:16px;padding:0 2px 12px}
+.deck #focalmount::-webkit-scrollbar{width:10px}
+.deck #focalmount::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:8px;border:3px solid var(--bg)}
+.deck .focalwrap{margin-bottom:0}
+.deck .burst{flex:none}
+.deck .recent{flex:1 1 0;min-height:170px;display:flex;flex-direction:column;margin-top:18px;border:1px solid var(--line-2);border-radius:12px;background:var(--bg);overflow:hidden;box-shadow:var(--shadow-sm)}
+.deck .recent .rh{margin:0;padding:9px 14px;border-bottom:1px solid var(--line);background:var(--bg-soft);flex:none}
+.deck .recent .rlist{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 6px}
+.deck .recent .rlist::-webkit-scrollbar{width:10px}
+.deck .recent .rlist::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:8px;border:3px solid var(--bg)}
+@media (max-height:520px){ #view.fill{height:auto} .deck{height:auto} .deck .recent .rlist{max-height:50vh} } /* tiny viewports fall back to page scroll */
+
+/* recent list — quiet */
+.recent .rh{display:flex;align-items:center;gap:10px;margin-bottom:6px;padding:0 2px}
+.recent .rh .t{font-size:12.5px;font-weight:600;color:var(--ink-2);letter-spacing:.02em;margin:0}
+.recent .rh .c{margin-left:auto;font-size:12px;color:var(--ink-3)}
+.rlist{display:flex;flex-direction:column}
+.ritem{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:11px 10px;border-radius:8px;cursor:pointer;
+  border:1px solid transparent;transition:background .12s;overflow:hidden;width:100%;text-align:left;background:transparent;color:inherit;font-family:inherit}
+.ritem:hover{background:var(--hover)}
+.ritem.sel{background:var(--bg-sink)}
+.ritem .sdot{width:8px;height:8px;border-radius:50%;flex:none}
+.ritem .sdot.await{background:var(--amber)} .ritem .sdot.passed{background:var(--green)} .ritem .sdot.denied{background:var(--red)}
+.ritem .rmid{min-width:0}
+.ritem .rline{display:flex;align-items:center;gap:8px}
+.ritem .ract{font-family:var(--mono);font-size:13px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.ritem .rmeta{display:block;font-size:12px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.ritem .rmeta b{color:var(--ink-2);font-weight:600}
+.ritem .rright{display:flex;align-items:center;gap:12px;flex:none}
+.ritem .rt{font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.ritem .rrisk{font-size:11px;font-weight:600;padding:2px 7px;border-radius:5px}
+.ritem .rrisk.destructive{color:var(--red-ink);background:var(--red-soft)}
+.ritem .rrisk.mutating{color:var(--amber-ink);background:var(--amber-soft)}
+.ritem .rrisk.read{color:var(--blue);background:var(--blue-soft)}
+.ritem.entering{animation:slidein .4s cubic-bezier(.2,.7,.2,1)}
+.ritem.leaving{animation:slideout .32s ease forwards}
+@keyframes slidein{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@keyframes slideout{to{opacity:0;transform:translateX(8px);max-height:0;padding-top:0;padding-bottom:0}}
+.rempty{text-align:center;color:var(--ink-3);font-size:13px;padding:28px}
+
+/* CLIs / agents / policy — calm cards */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}
+.card{border:1px solid var(--line-2);border-radius:12px;padding:16px;background:var(--bg);box-shadow:var(--shadow-sm)}
+.card .ch{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.card .ch .nm{font-family:var(--mono);font-size:14px;font-weight:500}
+.card .ch .badge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:6px}
+.card .ch .badge:nth-of-type(1){margin-left:auto}
+.badge.on{color:var(--green-ink);background:var(--green-soft)} .badge.offb{color:var(--ink-3);background:var(--bg-sink)} .badge.len{color:var(--blue);background:var(--blue-soft)}
+.card .hosts{font-family:var(--mono);font-size:11.5px;color:var(--ink-2);line-height:1.6;margin-bottom:14px;overflow-wrap:anywhere}
+/* guard cards: flex column so the gate controls share one baseline across the row, whatever the host list's length */
+.card[data-cli]{display:flex;flex-direction:column}
+.card[data-cli] .hosts{margin-bottom:auto;padding-bottom:14px}
+.seglbl{font-size:11px;color:var(--ink-3);font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin:12px 0 7px}
+.seg{display:flex;background:var(--bg-sink);border-radius:8px;padding:3px;gap:2px}
+.seg button{flex:1;min-width:0;white-space:nowrap;font-size:12px;font-weight:600;border:0;background:transparent;color:var(--ink-2);cursor:pointer;padding:7px 4px;border-radius:6px;transition:.12s}
+.seg button:hover{color:var(--ink)}
+.seg button.on{background:var(--bg);color:var(--ink);box-shadow:var(--shadow-sm)}
+.seg.green button.on{color:var(--green-ink)}
+
+.trow{display:grid;grid-template-columns:1fr auto auto;gap:16px;align-items:center;padding:14px 4px;border-bottom:1px solid var(--line)}
+.trow:last-child{border-bottom:0}
+.trow .id{font-family:var(--mono);font-size:13.5px;font-weight:500}
+.trow .id small{display:block;font-family:var(--sans);font-size:12px;color:var(--ink-3);margin-top:2px;font-weight:400}
+.chip{font-family:var(--mono);font-size:11.5px;color:var(--ink-2);background:var(--bg-sink);border-radius:7px;padding:4px 9px;display:inline-flex;gap:6px}
+.chip b{color:var(--ink);font-weight:600}
+.g{color:var(--green-ink)} .y{color:var(--amber-ink)} .r{color:var(--red-ink)}
+.beh{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.beh span{font-size:11px;color:var(--ink-2);background:var(--bg-sink);border-radius:5px;padding:2px 7px}
+
+.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px}
+.pcard{border:1px solid var(--line-2);border-radius:12px;padding:18px;cursor:pointer;transition:.16s;position:relative;background:var(--bg);text-align:left;font-family:inherit;color:inherit}
+.pcard:hover{border-color:var(--line-2);box-shadow:var(--shadow)}
+.pcard.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.pcard .pn{display:block;font-size:16px;font-weight:700;text-transform:capitalize;margin-bottom:5px;letter-spacing:-.01em}
+.pcard .pd{display:block;font-size:12.5px;color:var(--ink-3);line-height:1.5}
+.pcard .ck{position:absolute;top:15px;right:15px;width:16px;height:16px;color:var(--green);opacity:0}
+.pcard.on .ck{opacity:1}
+.rmtable{width:100%;border-collapse:collapse}
+.rmtable th,.rmtable td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);font-size:13px}
+.rmtable th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-3);font-weight:600}
+.rmtable td.code{font-family:var(--mono);font-size:12.5px}
+.rmtable .v{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:6px}
+.rmtable .v.auto{color:var(--green-ink);background:var(--green-soft)} .rmtable .v.human{color:var(--amber-ink);background:var(--amber-soft)} .rmtable .v.block{color:var(--red-ink);background:var(--red-soft)}
+/* traffic — the egress map */
+.tablewrap{overflow-x:auto}
+/* sortable column heads — the th stays quiet until it owns the order */
+.rmtable th .thsort{display:inline-flex;align-items:center;gap:5px;border:0;background:transparent;padding:2px 4px;margin:-2px -4px;border-radius:5px;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit;white-space:nowrap}
+.rmtable th .thsort:hover{color:var(--ink);background:var(--hover)}
+.rmtable th .thsort .ar{font-size:9px;line-height:1;opacity:0;transition:opacity .12s;width:9px;text-align:center}
+.rmtable th .thsort:hover .ar{opacity:.55}
+.rmtable th[aria-sort] .thsort{color:var(--ink)}
+.rmtable th[aria-sort] .thsort .ar{opacity:1}
+/* live tail — streaming by default; unchecking holds the table still while you read */
+.livetail{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--ink-2);border:1px solid var(--line-2);border-radius:8px;padding:6px 12px;cursor:pointer;user-select:none;background:var(--bg);transition:.12s;white-space:nowrap;flex:none}
+.livetail:hover{background:var(--hover)}
+.livetail input{position:absolute;opacity:0;pointer-events:none}
+.livetail:has(input:focus-visible){outline:2px solid var(--blue);outline-offset:2px}
+.livetail .d{width:7px;height:7px;border-radius:50%;background:var(--amber);flex:none}
+.livetail.on .d{background:var(--green);box-shadow:0 0 0 0 rgba(31,122,77,.4);animation:halo 2.4s infinite}
+.hostcell{font-family:var(--mono);font-size:12.5px;font-weight:500;color:var(--ink)}
+.newtag{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--amber-ink);background:var(--amber-soft);border-radius:4px;padding:1px 5px;margin-left:7px;vertical-align:1px}
+.obst{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:6px;white-space:nowrap}
+.obst.guarded{color:var(--green-ink);background:var(--green-soft)}
+.obst.watching{color:var(--blue);background:var(--blue-soft)}
+.obst.unguarded{color:var(--amber-ink);background:var(--amber-soft)}
+.obst.ignored{color:var(--ink-3);background:var(--bg-sink)}
+.obst.blocked{color:var(--red-ink);background:var(--red-soft)}
+.govtr td{background:var(--bg-soft);border-bottom:1px solid var(--line);padding:10px 12px}
+.govrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.govrow .seglbl{margin:0}
+.govrow .seg{flex:none}
+.govrow .seg button{padding:6px 10px;flex:none}
+.evline{font-size:12.5px;color:var(--ink-3);margin:-6px 0 12px}
+.evline b{color:var(--ink-2);font-weight:600}
+.hosts.editable{cursor:pointer;border-radius:5px;padding:2px 4px;margin-left:-4px}
+.hosts.editable:hover{background:var(--hover);color:var(--ink-2)}
+.hostedit{width:100%;font-family:var(--mono);font-size:11.5px;color:var(--ink);background:var(--bg-sink);border:1px solid var(--line-2);border-radius:6px;padding:6px 8px;margin-bottom:14px;text-overflow:ellipsis}
+.hostedit::placeholder{color:var(--ink-2);opacity:1}
+.note{display:flex;gap:12px;align-items:center;padding:11px 14px;font-size:13px;color:var(--ink-2);background:var(--bg-sink);border:1px solid var(--line);border-radius:10px;margin-bottom:18px}
+.note .nt{flex:1;min-width:0}
+.note .rowact{margin-left:auto;flex:none}
+.card.newguard{border-style:dashed;box-shadow:none;background:var(--bg-soft)}
+.card.newguard .hostedit{margin-bottom:8px;background:var(--bg)}
+/* suggestions & preset library — one quiet row per rule, not a wall of identical cards */
+.rowlist{border:1px solid var(--line-2);border-radius:12px;background:var(--bg);box-shadow:var(--shadow-sm);overflow:hidden}
+.rowg{display:grid;grid-template-columns:minmax(148px,max-content) minmax(0,1fr) auto;gap:16px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
+.rowg:last-child{border-bottom:0}
+.rowg .rnm{display:flex;align-items:center;gap:8px;min-width:0}
+.rowg .rnm .nm{font-family:var(--mono);font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rowg .hosts{font-family:var(--mono);font-size:11.5px;color:var(--ink-2);line-height:1.5;overflow-wrap:anywhere}
+.rowg .ev{font-size:12px;color:var(--ink-3);margin-top:2px}
+.rowg .ev b{color:var(--ink-2);font-weight:600}
+.burst{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--amber-ink);padding:9px 4px 0;font-weight:500}
+.adot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ink-4);margin-right:9px;vertical-align:1px}
+.adot.on{background:var(--green);box-shadow:0 0 0 0 rgba(31,122,77,.4);animation:halo 2.4s infinite}
+tr.agrow{cursor:pointer}
+tr.agrow:hover td{background:var(--hover)}
+tr.agrow.sel td{background:var(--bg-sink)}
+.feedline{display:grid;grid-template-columns:64px minmax(90px,auto) 1fr auto;gap:12px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line);font-size:12.5px}
+.feedline:last-child{border-bottom:0}
+.feedline .ft{color:var(--ink-3);font-variant-numeric:tabular-nums}
+.feedline b{color:var(--ink-2);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.feedline .fh{font-family:var(--mono);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adetail{padding:14px 12px;background:var(--bg-soft);border-bottom:1px solid var(--line)}
+.adetail h3{margin:0 0 8px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3)}
+.adetail .dhost{display:flex;gap:10px;align-items:center;padding:6px 0;font-size:12.5px;border-bottom:1px solid var(--line)}
+.adetail .dhost:last-child{border-bottom:0}
+/* sources — the app roster reads like a table; renaming is on demand, not a wall of form fields */
+.srcline{display:flex;align-items:center;gap:2px;min-width:0}
+.srcname{font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srcname.editable{cursor:pointer;border-radius:5px;padding:1px 5px;margin-left:-5px}
+.srcname.editable:hover{background:var(--hover)}
+.srcpath{font-family:var(--mono);font-size:11px;color:var(--ink-3);margin-top:3px;max-width:36ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}
+.srcled{font-size:12.5px;color:var(--ink-3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.srcled b{color:var(--ink-2);font-weight:600}
+.rmtable .tag{white-space:nowrap}
+@media (max-width:1100px){ .srcpath{max-width:26ch} }
+.panel.mt{margin-top:26px}
+.rowacts{display:flex;gap:6px;justify-content:flex-end}
+.rowact{border:1px solid var(--line-2);background:var(--bg);color:var(--ink-2);font-size:11.5px;font-weight:600;border-radius:6px;padding:3px 9px;cursor:pointer;font-family:inherit;white-space:nowrap;transition:.12s}
+.rowact:hover{color:var(--ink);background:var(--hover)}
+.rowact.guard:hover{color:var(--green-ink);border-color:rgba(31,122,77,.4);background:var(--green-soft)}
+
+.panel{border:1px solid var(--line-2);border-radius:12px;background:var(--bg);overflow:hidden;box-shadow:var(--shadow-sm)}
+.panel .ph{padding:13px 16px;border-bottom:1px solid var(--line);font-size:12.5px;font-weight:600;color:var(--ink-2);display:flex;align-items:center;gap:10px;margin:0}
+.panel .ph .c{margin-left:auto;font-size:12px;color:var(--ink-3);font-weight:500}
+.pbody{padding:4px 16px}
+.section-h{font-size:12.5px;font-weight:600;color:var(--ink-2);margin:28px 0 12px;display:flex;align-items:center;gap:10px}
+.section-h .c{margin-left:auto;color:var(--ink-3)}
+.lane{margin-top:18px}
+.lane summary{cursor:pointer;display:flex;align-items:center;gap:10px;font-size:12.5px;font-weight:600;color:var(--ink-2);padding:6px 2px;list-style:none}
+.lane summary::-webkit-details-marker{display:none}
+.lane summary span{margin-left:auto;color:var(--ink-3);font-weight:500}
+
+/* toast */
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;gap:8px;align-items:center}
+.toast{font-size:13px;font-weight:500;background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;box-shadow:var(--shadow);
+  display:flex;align-items:center;gap:9px;animation:tin .3s cubic-bezier(.2,.7,.2,1)}
+.toast .d{width:7px;height:7px;border-radius:50%;background:var(--green)}
+.toast.warn .d{background:var(--amber)} .toast.err .d{background:var(--red)}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.skel{color:var(--ink-3);font-size:13px;padding:40px;text-align:center}
+.fade{animation:fadein .4s ease}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+
+/* one breakpoint: the rail folds into a header, the decision gets the full width */
+@media (max-width:860px){
+  .app{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  .rail{flex-direction:row;flex-wrap:wrap;align-items:center;border-right:0;border-bottom:1px solid var(--line);min-width:0}
+  .brand{flex:none;padding:10px 12px}
+  .nav{flex:1 1 auto;min-width:0;flex-direction:row;overflow-x:auto;padding:6px 8px;gap:2px}
+  .nav button{width:auto;padding:11px 12px;white-space:nowrap}
+  .nav button .ct{margin-left:6px;min-width:0}
+  .rail-foot{margin:0;width:100%;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;gap:18px;padding:8px 14px}
+  .rail-foot .sl{flex:none}
+  .bar{padding:10px 16px}
+  .wrap{padding:22px 16px 64px}
+  .head{margin-bottom:20px}
+  .summary{flex-wrap:wrap;gap:16px}
+  .sumbar{flex-basis:100%;min-width:0;order:9}
+  .intent{font-size:21px}
+  .focal-top{padding:13px 16px}
+  .focal-body{padding:18px 16px 6px}
+  .focal-act{padding:16px 16px 18px}
+  .acts{flex-wrap:wrap}
+  .acts .btn{flex:1 1 140px;min-width:0}
+  .prop{grid-template-columns:96px 1fr;gap:10px}
+  .resolved{flex-wrap:wrap;padding:14px 16px}
+  .seg button{padding:10px 4px}
+  .pgrid{grid-template-columns:1fr}
+  .trow{grid-template-columns:1fr;gap:8px}
+  .beh{justify-content:flex-start}
+}
+/* narrow: suggestion / preset rows stack — name, then hosts, then a full-width touch target */
+@media (max-width:640px){
+  .rowg{grid-template-columns:minmax(0,1fr);row-gap:8px}
+  .rowg .rowact{width:100%;padding:7px 9px}
+}
+/* very narrow phones: keep two-word gate labels on one line */
+@media (max-width:400px){
+  .seg button{font-size:11px;letter-spacing:-.01em;padding:10px 2px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <div class="brand"><div class="glyph">G</div><div><b>Agent.G</b><small>control plane</small></div></div>
+    <nav class="nav" id="nav" aria-label="Views"></nav>
+    <div class="rail-foot" id="railfoot"></div>
+  </aside>
+  <main class="main">
+    <header class="bar">
+      <span class="ttl" id="bartitle">Decisions</span>
+      <span class="heartbeat"><span class="hb" id="hb"></span><span id="hbl">connected</span></span>
+      <span class="clock" id="clock"></span>
+    </header>
+    <div class="scroll"><div id="view"><div class="skel">loading…</div></div></div>
+  </main>
+</div>
+<div id="announcer" class="sr-only" aria-live="polite"></div>
+<div id="toast" role="status"></div>
+
+<script>
+'use strict';
+const D = { audit:[], pending:[], clis:[], suggestions:[], presets:[], agents:[], sources:[], agentSel:null, agentDetail:null, trust:{policy:null,agents:[]}, traffic:{hosts:[],groups:[],sampleCount:0,feed:[]}, trafficQ:'', machine:{mode:'off'}, health:{}, view:'decisions', selected:null, booted:false };
+const $h = (s) => { const t=document.createElement('template'); t.innerHTML=s.trim(); return t.content.firstChild; };
+const esc = (v) => String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* swap a view's markup without dropping keyboard focus: controls carry data-fk identity */
+const setHTML=(v,html)=>{ const ae=document.activeElement, fk=ae&&v.contains(ae)?ae.dataset.fk:null; v.innerHTML=html; if(fk){ const el=v.querySelector(`[data-fk="${fk}"]`); if(el) el.focus(); } };
+const api = async (m,u,b) => { const r=await fetch(u,{method:m,headers:b?{'content-type':'application/json'}:{},body:b?JSON.stringify(b):undefined}); if(!r.ok) throw await r.json().catch(()=>({error:r.status})); return r.json().catch(()=>({})); };
+function toast(msg,k){ const e=$h(`<div class="toast ${k||''}"><span class="d"></span><span>${esc(msg)}</span></div>`); document.getElementById('toast').appendChild(e); setTimeout(()=>{e.style.transition='opacity .3s,transform .3s';e.style.opacity='0';e.style.transform='translateY(6px)';setTimeout(()=>e.remove(),300);},(k==='err'||k==='warn')?4200:2400); }
+const errText=(e,fb)=>fb+(e&&e.error?' — '+String(e.error).replace(/_/g,' '):'');
+const ICON={check:'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>'};
+
+/* holds arrive by polling — tell assistive tech, not just the canvas */
+let knownPending=null;
+function announce(msg){ const a=document.getElementById('announcer'); if(a) a.textContent=msg; }
+function announcePending(){
+  const ids=new Set(D.pending.map(p=>p.id));
+  if(knownPending===null){ if(ids.size) announce(ids.size===1?'1 approval waiting for review.':ids.size+' approvals waiting for review.'); }
+  else for(const p of D.pending){ if(!knownPending.has(p.id)){ const i=intentParts(p); announce(`Approval required: ${i.agent} wants to ${i.verb}${i.obj?' '+i.obj:''}.`); break; } }
+  knownPending=ids;
+}
+/* the egress map fills by polling too — name a brand-new destination once, for assistive tech */
+let knownHosts=null;
+function announceTraffic(){
+  const hosts=D.traffic.hosts||[], ids=new Set(hosts.map(h=>h.host));
+  if(knownHosts!==null){ for(const h of hosts){ if(!knownHosts.has(h.host)){
+    const ag=Object.keys(h.agents||{}).filter(a=>a!=='_unattributed');
+    announce(`New destination observed: ${h.host}${ag.length?', from agent '+ag[0]:''}.`); break; } } }
+  knownHosts=ids;
+}
+
+/* ── semantics ── */
+const READ_RE=/^(get|describe|list|read|lookup|query|scan|batchget|head)/i;
+const DESTR_RE=/(terminate|delete|destroy|remove|drop|purge|revoke|disable|deprovision|shutdown|teardown|\bstop\b|uninstall|protection)/i;
+function riskOf(r){ const m=(r.method||r.httpMethod||'').toUpperCase(),a=(r.action||''); if(m==='DELETE'||DESTR_RE.test(a))return'destructive'; if(['GET','HEAD','OPTIONS'].includes(m)||READ_RE.test(a))return'read'; return'mutating'; }
+function humanizeOp(o){ return o.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase(); }
+function resourceFromPath(p,host){ const s=(p||'').split('?')[0].split('/').filter(Boolean); if(!s.length)return host||'an endpoint'; const last=s[s.length-1]; const noun=s.length>=2?s[s.length-2].replace(/s$/,''):s[s.length-1].replace(/s$/,''); if(/^[0-9a-f_\-:.]+$/i.test(last)&&s.length>=2)return `${noun} ${last}`; return s.slice(-2).join('/'); }
+function intentParts(r){
+  if(r.reason==='jail_direct_attempt') return { agent:'A jailed process', verb:'go around', obj:'the proxy', risk:'destructive' };
+  const who=r.provenance==='app'?(r.processName?r.processName+' (app)':'An app'):(r.agentId||'An unidentified agent'); // machine holds name the app, never dress it as an agent
+  if(r.unknown) return { agent:who, verb:'reach', obj:r.host||'an unknown destination', risk:'unknown' };
+  const a=r.action||'', risk=riskOf(r), m=(r.method||r.httpMethod||'').toUpperCase();
+  const isHttp=/^[A-Z]+\s+\//.test(a); // generic "POST /path" form
+  let verb,obj;
+  if(a && !isHttp){ verb=humanizeOp(a.replace(/[:_]/g,' ')); obj=r.target?String(r.target):''; } // logical op (graphql field, aws service:Op, stripe verb)
+  else { verb='send a '+(m||'request')+' to'; obj=r.host||resourceFromPath(r.path,r.host); } // undecoded: say what's true, don't invent an action
+  return { agent:who, verb, obj, risk };
+}
+function commandOf(r){ return r.action || [(r.method||r.httpMethod||''),(r.path||'')].filter(Boolean).join(' ') || r.host || '—'; }
+/* why a call was denied, in the operator's language (audit `reason` codes) */
+const REASON_TEXT={approval_timeout:'no one approved in time',task_not_active:'the task was no longer active',access_disabled:'this CLI is set to Block',
+  destructive_untrusted:'destructive call from an untrusted agent',mutating_untrusted:'mutating call from an untrusted agent',blocked_untrusted:'the agent is untrusted',
+  destructive_requires_human:'destructive — needed a human',mutating_requires_human:'needed a human',amount_at_or_over_limit:'amount at or over the limit',
+  unknown_destination:'no rule covered this host',unknown_destination_blocked:'no rule covered this host — strict posture blocks first contact',
+  jail_direct_attempt:'tried to go around the proxy — refused by the jail',plain_http_refused:'plain-HTTP egress — use HTTPS or set the guard to Allow'};
+/* "api.sketchy-saas.com" -> "*.sketchy-saas.com" when a registrable parent exists; null otherwise (never offer *.com) */
+function parentPattern(host){ const h=String(host||'').toLowerCase(); if(/^\d{1,3}(\.\d{1,3}){3}$/.test(h))return null; const p=h.split('.').filter(Boolean); return p.length>=3?'*.'+p.slice(1).join('.'):null; }
+function postureOf(){ return (D.trust.policy&&D.trust.policy.unknownHost)||'log'; }
+function rawPretty(it){ const head=((it.method||'')+' '+(it.path||'')).trim(); let b=it.bodyPreview||''; try{ b=JSON.stringify(JSON.parse(b),null,2); }catch(e){} return (head?head+'\n\n':'')+b+(it.bodyTruncated?'\n… truncated':''); }
+function gradeClass(x){ return x==='GREEN'?'g':x==='YELLOW'?'y':x==='RED'?'r':''; }
+const OUTCOME={await:'Held',passed:'Allowed',denied:'Blocked'};
+function rel(ts){ const s=Math.max(0,(Date.now()-ts)/1000); if(s<45)return'just now'; if(s<90)return'1 min ago'; if(s<3600)return Math.round(s/60)+' min ago'; if(s<7200)return'1 hr ago'; if(s<86400)return Math.round(s/3600)+' hr ago'; return new Date(ts).toLocaleDateString([],{month:'short',day:'numeric'}); }
+function clockt(ts){ return new Date(ts).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}); }
+
+function buildStream(){
+  const items=[];
+  for(const a of D.pending) items.push({key:'p_'+a.id,id:a.id,ts:a.ts,agentId:a.agentId,cli:a.cli,host:a.host,action:a.action,target:a.target,method:a.method,path:a.path,tier:a.tier,risk:a.risk,route:a.route,st:'await',expiresAt:a.expiresAt,bodyPreview:a.bodyPreview,bodyTruncated:a.bodyTruncated,unknown:!!a.unknown,provenance:a.provenance,processName:a.processName});
+  for(const e of D.audit){ if(e.host==null)continue; const st=e.decision==='allowed'?'passed':e.decision==='denied'?'denied':null; if(!st)continue;
+    items.push({key:'a_'+e.ts+'_'+e.host+'_'+(e.reason||''),ts:e.ts,agentId:e.agentId,cli:e.cli,host:e.host,action:e.action,target:e.target,method:e.httpMethod,path:e.path,tier:e.tier,risk:e.risk,route:e.route,score:e.score,reason:e.reason,status:e.status,approver:e.approver,provenance:e.provenance,processName:e.processName,unknown:!e.cli&&e.reason!=='jail_direct_attempt'&&e.reason!=='plain_http_refused',st}); }
+  items.sort((x,y)=>{ const ax=x.st==='await'?1:0,ay=y.st==='await'?1:0; if(ax!==ay)return ay-ax; return (y.ts||0)-(x.ts||0); });
+  return items;
+}
+function policySteps(r){
+  if(r.reason==='jail_direct_attempt') return [
+    {st:'Jail',sd:'pf default-deny',k:'done'},
+    {st:'Direct egress',sd:'skipped the proxy',k:'deny'},
+    {st:'Decision',sd:'refused',k:'deny'}];
+  if(r.unknown){
+    const prof=(D.trust.policy&&D.trust.policy.profile)||'balanced', post=postureOf();
+    const dk=r.st==='passed'?'done':r.st==='denied'?'deny':'hold';
+    return [{st:'Intercept',sd:'egress proxy',k:'done'},
+      {st:'Match',sd:'no rule',k:'skip'},
+      {st:'Posture',sd:prof+': '+post,k:post==='block'?'deny':post==='log'?'done':'hold'},
+      {st:'Decision',sd:r.st==='passed'?'allowed':r.st==='denied'?'blocked':'awaiting you',k:dk,future:r.st==='await'}];
+  }
+  const cli=D.clis.find(c=>c.cli===r.cli)||{};
+  const insp=cli.inspection&&cli.inspection!=='off'?cli.inspection:((r.method||r.path)?'strict':null);
+  const risk=riskOf(r);
+  const steps=[{st:'Intercept',sd:'guarded CLI',k:'done'}];
+  if(insp) steps.push({st:'Decode',sd:'TLS · payload',k:'done'});
+  else steps.push({st:'Decode',sd:'host-level',k:'skip'});
+  steps.push({st:'Classify',sd:insp?risk:'by host',k: insp?(risk==='read'?'done':risk==='destructive'?'deny':'hold'):'done'});
+  const dk=r.st==='passed'?'done':r.st==='denied'?'deny':'hold';
+  steps.push({st:'Decision',sd: r.st==='passed'?'allowed':r.st==='denied'?'blocked':'awaiting you',k:dk, future:r.st==='await'});
+  return steps;
+}
+
+/* ── data ── */
+let MISSES=0;
+async function poll(){
+  try{
+    const trafficUrl='/api/traffic?group=provenance'+(D.trafficQ?'&q='+encodeURIComponent(D.trafficQ):'');
+    const [audit,pending,clis,health,trust,traffic,agents,machine,sources]=await Promise.all([
+      api('GET','/api/audit'),api('GET','/api/pending'),api('GET','/api/clis'),
+      api('GET','/api/proxy/health').catch(()=>({})),api('GET','/api/trust').catch(()=>({policy:null,agents:[]})),
+      api('GET',trafficUrl).catch(()=>({hosts:[],groups:[],sampleCount:0,feed:[]})),
+      api('GET','/api/agents').catch(()=>({agents:[]})),
+      api('GET','/api/machine').catch(()=>({mode:'off'})),
+      api('GET','/api/sources').catch(()=>({sources:[]}))]);
+    D.audit=audit||[]; D.pending=pending||[]; D.clis=(clis&&clis.protected)||[]; D.suggestions=(clis&&clis.suggestions)||[]; D.presets=(clis&&clis.presets)||[];
+    D.health=health||{}; D.trust=trust||{policy:null,agents:[]}; D.traffic=traffic&&traffic.hosts?traffic:{hosts:[],groups:[],sampleCount:0,feed:[]};
+    D.agents=(agents&&agents.agents)||[];
+    D.machine=machine||{mode:'off'}; D.sources=(sources&&sources.sources)||[];
+    if(D.agentSel){ api('GET','/api/agents?id='+encodeURIComponent(D.agentSel)).then(d=>{ D.agentDetail=d; if(D.view==='agents') renderAgents(); }).catch(()=>{}); }
+    if(MISSES){ MISSES=0; document.getElementById('hb').classList.remove('off'); document.getElementById('hbl').textContent='connected'; }
+    announceTraffic(); announcePending(); // pending wins the live region if both fire
+    if(!D.booted){ D.booted=true; mount(); }
+    beat(); syncRail(); sync();
+  }catch(e){ console.error(e);
+    if(++MISSES>=2){ document.getElementById('hb').classList.add('off'); document.getElementById('hbl').textContent='reconnecting…'; } }
+}
+function beat(){ const h=document.getElementById('hb'); h.classList.add('beat'); setTimeout(()=>h.classList.remove('beat'),400); }
+
+/* ── rail ── */
+const NAV=[
+  {id:'decisions',t:'Decisions',ic:'M3 12h4l2 6 4-12 2 6h6'},
+  {id:'traffic',t:'Traffic',ic:'M12 3a9 9 0 100 18 9 9 0 000-18zM3.6 9h16.8M3.6 15h16.8M12 3c-2.4 2.5-3.8 5.5-3.8 9s1.4 6.5 3.8 9c2.4-2.5 3.8-5.5 3.8-9s-1.4-6.5-3.8-9'},
+  {id:'clis',t:'Guards',ic:'M4 7h16M4 12h16M4 17h11'},
+  {id:'agents',t:'Sources',ic:'M12 11a3.2 3.2 0 100-6.4A3.2 3.2 0 0012 11zM5 20a7 7 0 0114 0'},
+  {id:'policy',t:'Policy',ic:'M12 3l7 3.5v5C19 16 16 19 12 21 8 19 5 16 5 11.5v-5z'}
+];
+function counts(){ const held=D.pending.length, passed=D.audit.filter(e=>e.decision==='allowed'&&e.host).length, denied=D.audit.filter(e=>e.decision==='denied'&&e.host).length;
+  const th=D.traffic.hosts||[], day=Date.now()-86400000;
+  return {held,passed,denied,decisions:held,clis:D.clis.length,agents:(D.agents||[]).length,agentsActive:(D.agents||[]).filter(a=>a.active).length,sources:(D.sources||[]).length,
+    traffic:th.filter(h=>h.status!=='ignored').length, trafficNew:th.filter(h=>!h.guarded&&h.status!=='ignored'&&(h.firstSeen||0)>day).length,
+    grants:D.clis.filter(c=>c.grant).length}; }
+function syncRail(){
+  const c=counts();
+  let nav=document.getElementById('nav');
+  if(!nav.childElementCount){ NAV.forEach(n=>{ const a=$h(`<button type="button" data-v="${n.id}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${n.ic}"/></svg><span>${n.t}</span><span class="ct" data-c="${n.id}"></span></button>`); a.onclick=()=>go(n.id); nav.appendChild(a); }); }
+  nav.querySelectorAll('button').forEach(a=>{ const on=a.dataset.v===D.view; a.classList.toggle('on',on); if(on)a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
+  nav.querySelector('[data-c=decisions]').className='ct'+(c.held?' alert':''); nav.querySelector('[data-c=decisions]').textContent=c.held||'';
+  document.title=c.held?('('+c.held+') Approval required — Agent.G'):'Agent.G';
+  nav.querySelector('[data-c=clis]').textContent=c.clis||'';
+  const agc=nav.querySelector('[data-c=agents]'); agc.className='ct'+(c.agentsActive?' alert':''); agc.textContent=c.agentsActive||c.sources||c.agents||'';
+  const tc=nav.querySelector('[data-c=traffic]'); tc.className='ct'+(c.trafficNew?' alert':''); tc.textContent=c.traffic||'';
+  nav.querySelector('[data-c=policy]').textContent=c.grants||'';
+  const h=D.health||{}, up=h.listening, imp=!!h.imposter, jd=h.jail&&h.jail.ok&&h.jail.data, jail=jd&&jd.anchor&&jd.default_deny!==false, pol=D.trust.policy?D.trust.policy.profile:'—';
+  const mach=D.machine||{}, mm=mach.mode||'off', sp=mach.systemProxy&&mach.systemProxy.on;
+  let ml=mach.suspended?['warn','suspended · '+mach.suspended.reason]
+    :(!up&&mm!=='off'?(imp?['warn','halted — :'+(h.port||8080)+' is not KEYRING']:sp?['off','halted — system proxy on, proxy down']:['warn','bypassing — fail-open'])
+    :(mm==='off'?['off','off']:(mm==='learning'?['warn','learning']:[mm==='governing'?'ok':'',mm+(sp?' · system proxy':'')])));
+  if(up&&!mach.suspended&&sp&&mach.osProxy&&mach.osProxy.effective===false) ml=['warn',mm+' · system proxy set, OS says off']; // state vs OS drift: the OS is the authority
+  const rows=[['Agents',!up?'off':(jail?'ok':'warn'),!up?(imp?'imposter on :'+(h.port||8080):'offline'):(jail?'jail-enforced':'proxy env only')],['Machine',ml[0],ml[1]],['Pending',D.pending.length?'warn':'ok',D.pending.length+' held'],['Policy','',esc(pol)]];
+  document.getElementById('railfoot').innerHTML=rows.map(r=>`<div class="sl"><span class="d ${r[1]}"></span><span>${r[0]}</span><span class="v">${r[2]}</span></div>`).join('');
+}
+
+/* ── view switching ── */
+function go(v){ D.view=v; document.getElementById('bartitle').textContent=NAV.find(n=>n.id===v).t; syncRail(); mount(); }
+let R={}; // persistent refs for decisions view
+function mount(){
+  const view=document.getElementById('view'); R={};
+  view.dataset.sig=''; // view switch must always re-render: a stale sig would early-return into the previous view's DOM
+  view.classList.toggle('fill',D.view==='decisions'); // decisions deck owns its height; other views use the page scroll
+  if(D.view==='decisions'){
+    view.innerHTML=`<div class="wrap deck">
+      <div class="head"><div class="h-eyebrow">Live</div><h1 class="h1">Decisions</h1><p class="h-sub">What every guarded agent call is actually trying to do — and what Agent.G did about it.</p></div>
+      <div class="summary" id="sum"></div>
+      <div id="focalmount"></div>
+      <div class="recent" id="recent"></div>
+    </div>`;
+    R.sum=view.querySelector('#sum'); R.focal=view.querySelector('#focalmount'); R.recent=view.querySelector('#recent');
+    R.focalKey=null; R.rowmap=new Map(); R.sig=null;
+    syncDecisions(true);
+  } else if(D.view==='traffic') renderTraffic();
+  else if(D.view==='clis') renderClis();
+  else if(D.view==='agents') renderAgents();
+  else if(D.view==='policy') renderPolicy();
+}
+function sync(){ if(D.view==='decisions') syncDecisions(false); else if(D.view==='traffic') renderTraffic(); else if(D.view==='clis') renderClis(); else if(D.view==='agents') renderAgents(); else if(D.view==='policy') renderPolicy(); }
+
+/* ── decisions: surgical, calm updates ── */
+function focalCard(it,last){
+  if(!it){ const lp=last?intentParts(last):null;
+    if(R.strictWall) return $h(`<div class="focal"><div class="clear"><div class="ring" style="background:var(--red-soft)"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="var(--red)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4m0 4h.01M12 3l9 16H3z"/></svg></div><h2>Strict posture is blocking unknown destinations</h2><p>Nothing is waiting on you — first contacts are refused outright. Review Traffic to allow what's legitimate.</p><button type="button" class="lastlink" data-go="traffic">Open <b>Traffic</b></button></div></div>`);
+    return $h(`<div class="focal"><div class="clear"><div class="ring"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></div><h2>You're all clear</h2><p>No calls are waiting. New guarded calls appear here as they happen.</p>${last?`<button type="button" class="lastlink" data-k="${esc(last.key)}">Last decision: <b>${last.st==='passed'?'Allowed':'Blocked'} ${esc(lp.verb)}${lp.obj?' '+esc(lp.obj):''}</b> · ${rel(last.ts)}</button>`:''}</div></div>`); }
+  const risk=riskOf(it), p=intentParts(it), aw=it.st==='await';
+  const chev='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+  const hostPat=it.unknown?parentPattern(it.host):null;
+  const grantItems = it.unknown
+    ? `<button role="menuitem" data-grant="600000" data-hosts="${esc(it.host)}"><span class="mt">Allow ${esc(it.host)} for 10 minutes</span><span class="md">creates a guard with a 10-minute pass — the gate reasserts on its own</span></button>
+        <button role="menuitem" data-grant="forever" data-hosts="${esc(it.host)}"><span class="mt">Always allow this host</span><span class="md">creates a standing guard — tracked under Policy → Standing grants</span></button>
+        ${hostPat?`<button role="menuitem" data-grant="forever" data-hosts="${esc(hostPat)}"><span class="mt">Always allow ${esc(hostPat)}</span><span class="md">one guard for every subdomain of ${esc(hostPat.slice(2))}</span></button>`:''}`
+    : `<button role="menuitem" data-grant="600000"><span class="mt">Allow ${esc(it.cli||'this CLI')} for 10 minutes</span><span class="md">every ${esc(it.cli||'')} call passes — inspection paused · reverts on its own</span></button>
+        <button role="menuitem" data-grant="forever"><span class="mt">Allow ${esc(it.cli||'this CLI')} until reverted</span><span class="md">stays open until you revert it — tracked under Policy → Standing grants</span></button>`;
+  const denyBtn = it.unknown
+    ? `<div class="actmore"><button class="btn deny">Deny</button><button class="btn more" aria-haspopup="menu" aria-expanded="false" aria-label="More ways to deny ${esc(it.host||'')}">${chev}</button><div class="menu" role="menu">
+        <button role="menuitem" data-block="${esc(it.host)}"><span class="mt">Block this host always</span><span class="md">writes a deny guard for ${esc(it.host)} — every future call refuses</span></button>
+      </div></div>`
+    : `<button class="btn deny">Deny</button>`;
+  const tag = aw?`<span class="statetag await"><span class="d"></span>Approval required</span>`:it.st==='passed'?`<span class="statetag pass"><span class="d"></span>Allowed</span>`:`<span class="statetag deny"><span class="d"></span>Blocked</span>`;
+  const card=$h(`<div class="focal ${aw?'await':''}">
+    <div class="focal-top">${tag}<span class="meta"><span>${esc(it.cli||'')}</span><span>·</span><span>${rel(it.ts)}</span>${aw&&it.expiresAt?`<span>·</span><span class="exp" data-exp="${+it.expiresAt}"></span>`:''}</span></div>
+    <div class="focal-body">
+      <div class="intent">${esc(p.agent)} wants to <span class="v ${it.unknown?'':risk}">${esc(p.verb)}${p.obj?' '+esc(p.obj):''}</span>.</div>
+      <div class="tags">${it.reason==='jail_direct_attempt'?`<span class="tag destructive">bypass attempt</span><span class="tag plain" title="A process inside the jail tried to reach the network without the proxy — pf refused it">jail refused</span>`:it.unknown?`<span class="tag mutating">first contact</span><span class="tag plain" title="No guard's host patterns cover this destination">no rule</span>`:`<span class="tag ${risk}">${risk}</span>`}${!it.agentId?`<span class="tag mutating" title="No agent identity was bound to this call (keyring run --agent <id>)">unidentified agent</span>`:''}${it.tier?`<span class="tag plain" title="Valiron trust tier for this agent — AAA strongest, C weakest">trust ${esc(it.tier)}</span>`:''}${it.route?`<span class="tag plain" title="Valiron route — where this agent is cleared to operate">route ${esc(it.route)}</span>`:''}</div>
+      <div class="props">
+        ${it.action&&!/^[A-Z]+\s\//.test(it.action)?`<div class="prop"><span class="pk">Action</span><span class="pv mono">${esc(it.action)}</span></div>`:''}
+        ${it.target?`<div class="prop"><span class="pk">Target</span><span class="pv mono">${esc(it.target)}</span></div>`:''}
+        ${(it.method||it.path)?`<div class="prop"><span class="pk">Request</span><span class="pv mono">${esc(((it.method||'')+' '+(it.path||'')).trim())}</span></div>`:''}
+        <div class="prop"><span class="pk">Destination</span><span class="pv mono">${esc(it.host||'—')}</span></div>
+        ${it.unknown?`<div class="prop"><span class="pk">Rule</span><span class="pv"><span class="unid">none — unknown destination</span></span></div>`:''}
+        <div class="prop"><span class="pk">Agent</span><span class="pv">${it.agentId?esc(it.agentId):'<span class="unid">unidentified</span>'}</span></div>
+        ${it.risk?`<div class="prop"><span class="pk">Valiron risk</span><span class="pv"><span class="${gradeClass(it.risk)}">${esc(it.risk)}</span>${it.score!=null?` · score ${esc(it.score)}`:''}</span></div>`:''}
+      </div>
+      ${it.bodyPreview?`<details class="raw"><summary>Raw request</summary><pre>${esc(rawPretty(it))}</pre></details>`:''}
+      <div class="stepper"><div class="lbl">Policy path</div><div class="track" style="--steps:${policySteps(it).length}">
+        ${policySteps(it).map(s=>`<div class="snode ${s.k} ${s.future?'future':''}"><span class="dot">${s.k==='done'?ICON.check:''}</span><span class="st">${s.st}</span><span class="sd">${esc(s.sd)}</span></div>`).join('')}
+      </div></div>
+    </div>
+    ${aw?`<div class="focal-act"><div class="acts ${risk==='destructive'&&!it.unknown?'danger':''}">${risk==='destructive'&&!it.unknown
+        ?`${denyBtn}<button class="btn approve">Approve once</button>`
+        :`<button class="btn approve">Approve once</button><div class="actmore"><button class="btn more" aria-haspopup="menu" aria-expanded="false" aria-label="More ways to allow ${esc(it.unknown?(it.host||''):(it.cli||''))}">${chev}</button><div class="menu" role="menu">${grantItems}</div></div>${denyBtn}`}</div><div class="signed"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z"/></svg>signed &amp; logged · ${esc(it.id||'')}</div></div>`
+      :`<div class="resolved"><span class="statetag ${it.st==='passed'?'pass':'deny'}"><span class="d"></span>${it.st==='passed'?'Relayed to the destination':'Stopped before anything was sent'}</span>${it.approver&&it.approver!=='policy'?`<span style="color:var(--ink-3)">· by ${esc(it.approver)}</span>`:''}${it.st==='denied'&&REASON_TEXT[it.reason]?`<span class="why">· ${REASON_TEXT[it.reason]}</span>`:''}</div>`}
+  </div>`);
+  if(aw){
+    // scope to .btn: bare '.deny' also matches the stepper's 'snode deny' div, which would
+    // silently swallow the handler (the original cause of a dead Deny on destructive holds)
+    const ab=card.querySelector('.btn.approve');
+    ab.onclick=async()=>{
+      // destructive approvals ask twice: first press arms, second confirms (disarms after 4s)
+      if(risk==='destructive'&&!ab.classList.contains('armed')){ ab.classList.add('armed'); ab.textContent='Press again to approve'; clearTimeout(ab._t); ab._t=setTimeout(()=>{ ab.classList.remove('armed'); ab.textContent='Approve once'; },4000); return; }
+      try{ await api('POST','/api/approve',{id:it.id,approver:'dashboard'}); toast('Approved — execution continues'); }catch(e){ toast(errText(e,'Could not approve'),'err'); } D.selected=null; poll(); };
+    card.querySelector('.btn.deny').onclick=async()=>{ try{ await api('POST','/api/deny',{id:it.id,approver:'dashboard'}); toast('Denied — request severed','warn'); }catch(e){ toast(errText(e,'Could not deny'),'err'); } D.selected=null; poll(); };
+    const groups=[...card.querySelectorAll('.actmore')];
+    const closeAll=()=>groups.forEach(am=>{ am.querySelector('.menu').classList.remove('open'); am.querySelector('.btn.more').setAttribute('aria-expanded','false'); });
+    if(groups.length){
+      card.addEventListener('click',(e)=>{ if(!e.target.closest('.actmore')) closeAll(); });
+      card.addEventListener('keydown',(e)=>{ if(e.key==='Escape') closeAll(); });
+    }
+    groups.forEach(am=>{
+      const more=am.querySelector('.btn.more'), menu=am.querySelector('.menu');
+      more.onclick=(e)=>{ e.stopPropagation(); const open=!menu.classList.contains('open'); closeAll(); menu.classList.toggle('open',open); more.setAttribute('aria-expanded',String(open)); };
+      menu.querySelectorAll('[data-grant]').forEach(b=>b.onclick=async()=>{
+        const forever=b.dataset.grant==='forever';
+        const grant={durationMs:forever?null:+b.dataset.grant};
+        if(b.dataset.hosts) grant.hosts=[b.dataset.hosts];
+        const what=b.dataset.hosts||it.cli;
+        try{ await api('POST','/api/approve',{id:it.id,approver:'dashboard',grant});
+          toast(forever?`${what} allowed until reverted — see Policy`:`${what} allowed for 10 minutes`); }
+        catch(e){ toast(errText(e,'Could not grant'),'err'); }
+        closeAll(); D.selected=null; poll(); });
+      menu.querySelectorAll('[data-block]').forEach(b=>b.onclick=async()=>{
+        try{ await api('POST','/api/deny',{id:it.id,approver:'dashboard',block:{hosts:[b.dataset.block]}});
+          toast(`${b.dataset.block} blocked always — guard created`,'warn'); }
+        catch(e){ toast(errText(e,'Could not block'),'err'); }
+        closeAll(); D.selected=null; poll(); });
+    });
+  }
+  return card;
+}
+function syncDecisions(first){
+  const c=counts(), stream=buildStream(), tot=c.passed+c.denied+c.held||1;
+  R.strictWall = postureOf()==='block' && !stream.some(x=>x.st==='await') && stream.length>=3 && stream.slice(0,10).every(x=>x.st==='denied'&&x.unknown);
+  // summary (patch text + bar widths only)
+  if(!R.sum.childElementCount){
+    R.sum.innerHTML=`<div class="sumstat held"><span class="n" id="s_held">0</span><span class="l">held for review</span></div>
+      <div class="sumstat pass"><span class="n" id="s_pass">0</span><span class="l">allowed</span></div>
+      <div class="sumstat"><span class="n" id="s_deny">0</span><span class="l">blocked</span></div>
+      <div class="sumbar"><i class="p" id="b_p"></i><i class="h" id="b_h"></i><i class="d" id="b_d"></i></div>`;
+  }
+  document.getElementById('s_held').textContent=c.held; document.getElementById('s_pass').textContent=c.passed; document.getElementById('s_deny').textContent=c.denied;
+  document.getElementById('b_p').style.width=(c.passed/tot*100)+'%'; document.getElementById('b_h').style.width=(c.held/tot*100)+'%'; document.getElementById('b_d').style.width=(c.denied/tot*100)+'%';
+
+  // focal — an arriving hold takes the slot; a resolved card recedes after a minute
+  const awaitKeys=new Set(stream.filter(x=>x.st==='await').map(x=>x.key));
+  if(R.knownAwait){ for(const k of awaitKeys){ if(!R.knownAwait.has(k)){ D.selected=null; break; } } }
+  R.knownAwait=awaitKeys;
+  if(D.selected && !stream.find(it=>it.key===D.selected)) D.selected=null;
+  const fresh = stream[0]&&stream[0].st!=='await'&&(Date.now()-(stream[0].ts||0)<60000)?stream[0]:null;
+  const focalKey = (D.selected) || (stream.find(it=>it.st==='await')||{}).key || (fresh&&fresh.key) || null;
+  const focalIt = stream.find(it=>it.key===focalKey)||null;
+  const focalSig = focalIt?focalKey+'|'+focalIt.st+'|'+(D.clis.find(c=>c.cli===focalIt.cli)||{}).inspection
+    :'none|'+(stream[0]?stream[0].key+'|'+Math.floor((Date.now()-(stream[0].ts||0))/60000):'');
+  if(first || focalSig!==R.focalSig){
+    const bindLast=(w)=>{ const ll=w.querySelector('.lastlink'); if(ll) ll.onclick=()=>{ if(ll.dataset.go){ go(ll.dataset.go); return; } D.selected=ll.dataset.k; syncDecisions(false); }; };
+    if(first || focalKey!==R.focalKey){
+      const w=$h(`<div class="focalwrap"></div>`); w.appendChild(focalCard(focalIt,stream[0])); bindLast(w);
+      if(R.focalWrap && !first){ R.focalWrap.classList.add('swap'); setTimeout(()=>{ R.focal.innerHTML=''; R.focal.appendChild(w); requestAnimationFrame(()=>w.classList.remove('swap')); },200); w.classList.add('swap'); }
+      else { R.focal.innerHTML=''; R.focal.appendChild(w); }
+      R.focalWrap=w;
+    } else { // same decision, state may have changed: replace inner without fade
+      const w=$h(`<div class="focalwrap"></div>`); w.appendChild(focalCard(focalIt,stream[0])); bindLast(w); R.focal.innerHTML=''; R.focal.appendChild(w); R.focalWrap=w;
+    }
+    R.focalKey=focalKey; R.focalSig=focalSig;
+  }
+  // a burst of first contacts: one quiet line, and the guard that would absorb it
+  const unknowns=D.pending.filter(p=>p.unknown);
+  let burst=R.focal.parentNode.querySelector('.burst');
+  if(unknowns.length>3){
+    const tally={}; unknowns.forEach(p=>{ const pp=parentPattern(p.host); if(pp) tally[pp]=(tally[pp]||0)+1; });
+    const top=Object.entries(tally).sort((a,b)=>b[1]-a[1])[0];
+    const msg=`${unknowns.length-1} more first contacts waiting${top&&top[1]>1?` — consider a guard for ${top[0]}`:''}`;
+    if(!burst){ burst=$h(`<div class="burst"></div>`); R.focal.after(burst); }
+    burst.textContent=msg;
+  } else if(burst) burst.remove();
+
+  // recent list (exclude the focal awaiting one if it's the only highlight; show all as quiet history)
+  const recentItems=stream.filter(it=>it.key!==focalKey).slice(0,40);
+  if(!R.recent.childElementCount){
+    R.recent.innerHTML=`<div class="rh"><h2 class="t">Recent activity</h2><button type="button" class="rowact" id="rback" data-fk="rback" style="display:none;margin-left:auto" title="Stop inspecting this entry — the card returns to the live decision">← Back to live</button><span class="c" id="rcount"></span></div><div class="rlist" id="rlist"></div>`;
+    R.rlist=R.recent.querySelector('#rlist');
+    R.recent.querySelector('#rback').onclick=()=>{ D.selected=null; syncDecisions(false); };
+  }
+  document.getElementById('rcount').textContent=stream.length+' total';
+  document.getElementById('rback').style.display=D.selected?'':'none'; // visible only while a history entry holds the card
+  const want=recentItems.map(it=>it.key); const wantSet=new Set(want);
+  // remove gone
+  for(const [k,el] of R.rowmap){ if(!wantSet.has(k)){ el.classList.add('leaving'); setTimeout(()=>el.remove(),320); R.rowmap.delete(k); } }
+  // add/order
+  let prev=null;
+  recentItems.forEach(it=>{
+    let el=R.rowmap.get(it.key);
+    if(!el){ el=rowEl(it); R.rowmap.set(it.key,el); if(!first) el.classList.add('entering'); }
+    else patchRow(el,it);
+    if(prev){ if(prev.nextSibling!==el) R.rlist.insertBefore(el,prev.nextSibling); }
+    else { if(R.rlist.firstChild!==el) R.rlist.insertBefore(el,R.rlist.firstChild); }
+    prev=el;
+  });
+  if(!recentItems.length && !R.rlist.querySelector('.rempty')) R.rlist.innerHTML='<div class="rempty">No activity yet.</div>';
+  else if(recentItems.length){ const e=R.rlist.querySelector('.rempty'); if(e)e.remove(); }
+}
+function rowEl(it){
+  const risk=riskOf(it);
+  const el=$h(`<button type="button" class="ritem ${it.key===D.selected?'sel':''}" data-k="${it.key}">
+    <span class="sdot ${it.st==='await'?'await':it.st}"></span>
+    <span class="rmid"><span class="rline"><span class="ract">${esc(commandOf(it))}</span></span>
+      <span class="rmeta"><span class="rout">${OUTCOME[it.st]||''}</span> · <b>${esc(it.agentId||'unknown-agent')}</b> · ${esc(it.cli||'?')} · ${esc(it.host||'')}</span></span>
+    <span class="rright"><span class="rrisk ${it.reason==='jail_direct_attempt'?'destructive':it.unknown?'mutating':risk}">${it.reason==='jail_direct_attempt'?'bypass':it.unknown?'first contact':risk}</span><span class="rt">${clockt(it.ts)}</span></span>
+  </button>`);
+  el.onclick=()=>{ D.selected=it.key; syncDecisions(false); };
+  return el;
+}
+function patchRow(el,it){ el.classList.toggle('sel',it.key===D.selected); const dot=el.querySelector('.sdot'); dot.className='sdot '+(it.st==='await'?'await':it.st); const o=el.querySelector('.rout'); if(o)o.textContent=OUTCOME[it.st]||''; }
+
+/* ── Traffic — the egress map ── */
+function fmtB(n){ if(!n)return'0 B'; const u=['B','kB','MB','GB','TB']; let i=0,v=n; while(v>=1024&&i<u.length-1){v/=1024;i++;} return (i===0?v:(v>=10?Math.round(v):v.toFixed(1)))+' '+u[i]; }
+function agentsCell(o){
+  if(o.provenance==='app') return `<b>${esc(o.sourceName||o.processName||o.sourceId||'recognized source')}</b>${o.attributionMethod?` <span style="color:var(--ink-3)">· ${esc(o.attributionMethod)}</span>`:''}`;
+  if(o.provenance==='system') return `<span style="color:var(--ink-3)">macOS services</span>`;
+  const e=Object.entries(o.agents||{}).sort((a,b)=>b[1]-a[1]);
+  if(!e.length)return'<span class="muted">—</span>';
+  const part=([id,n])=> id==='_unattributed'?`<span class="unid" title="No agent identity was bound to these calls">unidentified</span> ×${n}`:`<b>${esc(id)}</b> ×${n}`;
+  return e.slice(0,2).map(part).join(', ')+(e.length>2?` +${e.length-2} more`:'');
+}
+let GOV=null; // host whose inline govern picker is open
+/* traffic view preferences — lane disclosure, sort order, live tail — survive both re-renders and reloads */
+const TR=(()=>{ const def={live:true,sort:null,dir:1,lanes:{app:false,system:false,ignored:false}}; try{ const s=JSON.parse(localStorage.getItem('agentg_traffic')||'{}'); return {...def,...s,lanes:{...def.lanes,...(s.lanes||{})}}; }catch(e){ return def; } })();
+function trSave(){ try{ localStorage.setItem('agentg_traffic',JSON.stringify(TR)); }catch(e){} }
+function renderTraffic(){
+  const v=document.getElementById('view'); const hosts=D.traffic.hosts||[];
+  // live tail off: the table holds still while you read — data keeps collecting, user actions (sig cleared) still render
+  if(!TR.live && v.dataset.sig && v.dataset.sig.startsWith('traffic|')) return;
+  const posture=postureOf();
+  const sig='traffic|'+posture+'|'+(GOV||'')+'|'+D.trafficQ+'|'+TR.live+'|'+(TR.sort||'')+'|'+TR.dir+'|'+JSON.stringify(TR.lanes)+'|'+JSON.stringify(hosts)+'|'+(D.traffic.feed&&D.traffic.feed.length?D.traffic.feed[0].ts+'_'+D.traffic.feed.length:''); if(v.dataset.sig===sig)return; v.dataset.sig=sig;
+  const day=Date.now()-86400000;
+  const live=hosts.filter(h=>h.status!=='ignored'), ignored=hosts.filter(h=>h.status==='ignored');
+  const fresh=hosts.filter(h=>(h.firstSeen||0)>day).length;
+  const unguarded=live.filter(h=>!h.guarded).length;
+  const stOf=h=>{ const machineRow=h.provenance&&h.provenance!=='agent';
+    return h.guarded?'guarded':(h.status==='watching'||h.status==='ignored')?h.status:(machineRow?'watching':(posture==='block'?'blocked':(h.status||'unguarded'))); };
+  const srcKey=h=> h.provenance==='app'?String(h.sourceName||h.processName||h.sourceId||'').toLowerCase()
+    : h.provenance==='system'?'macos services'
+    : (Object.entries(h.agents||{}).sort((a,b)=>b[1]-a[1]).map(e=>e[0])[0]||'￿').toLowerCase();
+  const SORTKEY={host:h=>String(h.host||'').toLowerCase(),source:srcKey,connects:h=>h.connects||0,volume:h=>(h.bytesUp||0)+(h.bytesDown||0),firstSeen:h=>h.firstSeen||0,status:h=>stOf(h)};
+  const sorted=list=>{ const k=SORTKEY[TR.sort]; if(!k) return list; return [...list].sort((a,b)=>{ const x=k(a),y=k(b); return (x<y?-1:x>y?1:0)*TR.dir; }); };
+  const row=h=>{
+    const st=stOf(h);
+    const canTriage=(h.provenance||'agent')==='agent';
+    const sys=h.provenance==='system';
+    const acts=h.guarded?'':[
+      h.cli?`<button class="rowact guard" data-guard="${esc(h.cli)}" data-fk="tg:${esc(h.host)}" title="Start guarding ${esc(h.cli)} — its calls will be gated">Guard ${esc(h.cli)}</button>`:'',
+      sys?'':`<button class="rowact" data-govern="${esc(h.host)}" data-fk="tv:${esc(h.host)}" aria-expanded="${GOV===h.host}" title="Create a guard for this destination — pick scope and gate">Govern…</button>`,
+      canTriage&&st!=='watching'&&st!=='ignored'?`<button class="rowact" data-watch="${esc(h.host)}" data-fk="tw:${esc(h.host)}" title="Mark as reviewed — stays visible, stays unguarded">Watch</button>`:'',
+      canTriage?(st!=='ignored'?`<button class="rowact" data-ignore="${esc(h.host)}" data-fk="ti:${esc(h.host)}" title="Hide from the main list">Ignore</button>`
+        :`<button class="rowact" data-unignore="${esc(h.host)}" data-fk="tu:${esc(h.host)}">Unignore</button>`):''
+    ].join('');
+    return `<tr><td><span class="hostcell">${esc(h.host)}</span>${(h.firstSeen||0)>day&&!sys?'<span class="newtag">new</span>':''}</td>
+      <td>${agentsCell(h)}</td>
+      <td style="font-variant-numeric:tabular-nums">${h.connects||0}</td>
+      <td style="font-variant-numeric:tabular-nums;white-space:nowrap">${fmtB((h.bytesUp||0)+(h.bytesDown||0))}</td>
+      <td style="color:var(--ink-3);white-space:nowrap">${rel(h.firstSeen||0)}</td>
+      <td><span class="obst ${st}">${st==='guarded'?`guarded · ${esc(h.cli)}`:st}</span></td>
+      <td><div class="rowacts">${acts}</div></td></tr>`;
+  };
+  // the inline picker: same segmented-control grammar as a guard card, no modal
+  const govRow=h=>{
+    const pat=parentPattern(h.host);
+    return `<tr class="govtr"><td colspan="7"><div class="govrow" data-govhost="${esc(h.host)}">
+      <span class="seglbl">Scope</span><div class="seg" data-gscope>
+        <button type="button" data-v="${esc(h.host)}" class="on" data-fk="gs:${esc(h.host)}" aria-pressed="true">${esc(h.host)}</button>
+        ${pat?`<button type="button" data-v="${esc(pat)}" data-fk="gw:${esc(h.host)}" aria-pressed="false">${esc(pat)}</button>`:''}
+      </div>
+      <span class="seglbl">Gate</span><div class="seg" data-ggate>
+        <button type="button" data-v="allow" aria-pressed="false">Allow</button><button type="button" data-v="ask_valiron" class="on" aria-pressed="true">Ask Valiron</button><button type="button" data-v="ask_human" aria-pressed="false">Ask Human</button><button type="button" data-v="deny" aria-pressed="false">Deny</button>
+      </div>
+      <button class="rowact guard" data-gcreate="${esc(h.host)}" data-fk="gc:${esc(h.host)}">Create guard</button>
+    </div></td></tr>`;
+  };
+  const COLS=[['host','Destination'],['source','Source'],['connects','Connects'],['volume','Volume'],['firstSeen','First seen'],['status','Status']];
+  const thCell=([k,t])=>{ const on=TR.sort===k;
+    return `<th ${on?`aria-sort="${TR.dir===1?'ascending':'descending'}"`:''}><button type="button" class="thsort" data-sortby="${k}" data-fk="th:${k}" title="Sort by ${t.toLowerCase()}">${t}<span class="ar" aria-hidden="true">${on?(TR.dir===1?'▲':'▼'):'↕'}</span></button></th>`; };
+  const table=list=>`<div class="tablewrap"><table class="rmtable"><thead><tr>${COLS.map(thCell).join('')}<th><span class="sr-only">Actions</span></th></tr></thead><tbody>${sorted(list).map(h=>row(h)+(GOV===h.host&&!h.guarded?govRow(h):'')).join('')}</tbody></table></div>`;
+  const groups=D.traffic.groups&&D.traffic.groups.length?D.traffic.groups:[{provenance:'agent',rows:live,count:live.length}];
+  const gname={agent:'Agents',app:'Apps',system:'System'};
+  const gsub={agent:'jailed or proxy-launched identities',app:'recognized non-jail processes',system:'macOS services, quiet by default'};
+  const lane=g=>{
+    const rows=(g.rows||[]).filter(h=>h.status!=='ignored');
+    if(!rows.length) return '';
+    const inner=`<div class="panel" style="margin-top:10px">${table(rows)}</div>`;
+    return g.provenance==='agent'
+      ? `<h2 class="section-h">${gname[g.provenance]}<span class="c">${rows.length} destinations · ${fmtB(g.bytes||0)}</span></h2>${inner}`
+      // disclosure state lives in TR.lanes, not the DOM: the view re-renders on every poll, and a
+      // freshly parsed <details> forgets it was open — the original "expands then snaps shut" bug
+      : `<details class="lane" data-lane="${g.provenance}" ${TR.lanes[g.provenance]?'open':''}><summary>${gname[g.provenance]} · ${rows.length} destinations · ${fmtB(g.bytes||0)}<span>${gsub[g.provenance]}</span></summary>${inner}</details>`;
+  };
+  const lanes=groups.map(lane).join('');
+  setHTML(v,`<div class="wrap wide"><div class="head" style="display:flex;align-items:flex-start;gap:16px">
+    <div style="flex:1;min-width:0"><div class="h-eyebrow">Egress map</div><h1 class="h1">Traffic</h1>
+    <p class="h-sub">Every destination KEYRING can see, grouped by provenance. Agent traffic stays first; app and system traffic are scenery until you promote it.</p></div>
+    <label class="livetail ${TR.live?'on':''}" title="${TR.live?'Streaming — rows update as traffic arrives. Uncheck to hold the table still.':'Paused — the table holds still while you read. Data keeps collecting; check to catch up.'}"><input type="checkbox" data-livetail data-fk="traffic:live" ${TR.live?'checked':''}><span class="d"></span>${TR.live?'Live tail':'Paused'}</label></div>
+    <div class="summary">
+      <div class="sumstat"><span class="n">${live.length}</span><span class="l">destinations</span></div>
+      <div class="sumstat held"><span class="n">${fresh}</span><span class="l">new today</span></div>
+      <div class="sumstat"><span class="n">${unguarded}</span><span class="l">${posture==='block'?'blocked':posture==='hold'?'held on first contact':'unguarded'}</span></div>
+    </div>
+    <div class="govrow" style="margin-bottom:16px"><span class="seglbl">Filter</span><input class="hostedit" data-traffic-filter data-fk="traffic:filter" value="${esc(D.trafficQ)}" placeholder="host, source, app, provenance" aria-label="Filter traffic" style="margin:0;max-width:360px"></div>
+    ${live.length?lanes:`<div class="rempty">Nothing observed yet. Run an agent through KEYRING (<span class="mono">keyring run -- &lt;cmd&gt;</span>) and every destination it contacts appears here.<br><span style="display:inline-block;margin-top:8px;color:var(--ink-3)">Machine scope can also catch agents launched outside <span class="mono">keyring run</span> once observing is enabled.</span></div>`}
+    ${(D.traffic.feed||[]).length?`<h2 class="section-h">Live feed<span class="c">last ${(D.traffic.feed||[]).length} connections</span></h2><div class="panel"><div class="pbody">${(D.traffic.feed||[]).map(f=>`<div class="feedline"><span class="ft">${clockt(f.ts)}</span><b>${f.agentId?esc(f.agentId):'<span class=\"unid\">unidentified</span>'}</b><span class="fh">${esc(f.host)}${f.port?':'+f.port:''}</span><span style="color:var(--ink-3)">${f.cli?esc(f.cli):''}</span></div>`).join('')}</div></div>`:''}
+    ${ignored.length?`<details data-lane="ignored" ${TR.lanes.ignored?'open':''} style="margin-top:14px"><summary style="cursor:pointer;font-size:12.5px;color:var(--ink-3);font-weight:500;width:fit-content;padding:2px 4px;border-radius:5px">Ignored · ${ignored.length}</summary><div class="panel" style="margin-top:10px">${table(ignored)}</div></details>`:''}
+  </div>`);
+  const lt=v.querySelector('[data-livetail]');
+  if(lt) lt.onchange=()=>{ TR.live=lt.checked; trSave(); v.dataset.sig=''; renderTraffic(); };
+  // record disclosure intent so the next re-render reproduces it instead of snapping shut
+  v.querySelectorAll('details[data-lane]').forEach(d=>d.addEventListener('toggle',()=>{ if(TR.lanes[d.dataset.lane]!==d.open){ TR.lanes[d.dataset.lane]=d.open; trSave(); } }));
+  v.querySelectorAll('[data-sortby]').forEach(b=>b.onclick=()=>{
+    const k=b.dataset.sortby;
+    if(TR.sort===k){ if((k==='connects'||k==='volume'||k==='firstSeen'?-1:1)===TR.dir){ TR.dir=-TR.dir; } else { TR.sort=null; TR.dir=1; } } // second click flips, third clears
+    else { TR.sort=k; TR.dir=(k==='connects'||k==='volume'||k==='firstSeen')?-1:1; } // numbers start big-first, text starts a→z
+    trSave(); v.dataset.sig=''; renderTraffic();
+  });
+  const filt=v.querySelector('[data-traffic-filter]');
+  if(filt) filt.onkeydown=(e)=>{ if(e.key==='Enter'){ D.trafficQ=filt.value.trim(); v.dataset.sig=''; poll(); } };
+  const setSt=async(host,status,msg,k)=>{ try{ await api('POST',`/api/traffic/${encodeURIComponent(host)}/status`,{status}); toast(msg,k); v.dataset.sig=''; poll(); }catch(e){ toast(errText(e,'Could not update '+host),'err'); } }; // sig cleared so the row updates even when the tail is paused
+  v.querySelectorAll('[data-watch]').forEach(b=>b.onclick=()=>setSt(b.dataset.watch,'watching','Watching '+b.dataset.watch));
+  v.querySelectorAll('[data-ignore]').forEach(b=>b.onclick=()=>setSt(b.dataset.ignore,'ignored','Ignored '+b.dataset.ignore,'warn'));
+  v.querySelectorAll('[data-unignore]').forEach(b=>b.onclick=()=>setSt(b.dataset.unignore,'unguarded','Restored '+b.dataset.unignore));
+  v.querySelectorAll('[data-guard]').forEach(b=>b.onclick=async()=>{ try{ await api('POST','/api/clis',{name:b.dataset.guard}); toast('Now guarding '+b.dataset.guard); GOV=null; v.dataset.sig=''; poll(); }catch(e){ toast(errText(e,'Could not guard '+b.dataset.guard),'err'); } });
+  v.querySelectorAll('[data-govern]').forEach(b=>b.onclick=()=>{ GOV=GOV===b.dataset.govern?null:b.dataset.govern; v.dataset.sig=''; renderTraffic(); });
+  v.querySelectorAll('.govrow .seg').forEach(seg=>seg.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    seg.querySelectorAll('button').forEach(x=>{ x.classList.toggle('on',x===b); x.setAttribute('aria-pressed',String(x===b)); }); }));
+  v.querySelectorAll('[data-gcreate]').forEach(b=>b.onclick=async()=>{
+    const wrap=b.closest('.govrow');
+    const scope=(wrap.querySelector('[data-gscope] .on')||{}).dataset.v;
+    const gate=(wrap.querySelector('[data-ggate] .on')||{}).dataset.v||'ask_valiron';
+    try{ const r=await api('POST','/api/clis',{hosts:[scope],mode:gate});
+      toast(`Guarding ${scope} — ${gate.replace(/_/g,' ')}`); GOV=null; v.dataset.sig=''; poll(); }
+    catch(e){ toast(errText(e,'Could not create the guard'),'err'); } });
+}
+
+/* ── CLIs ── */
+function renderClis(){
+  const v=document.getElementById('view');
+  const sig='clis|'+JSON.stringify(D.clis)+'|'+JSON.stringify(D.suggestions)+'|'+JSON.stringify((D.presets||[]).map(p=>p.cli));
+  if(v.dataset.sig===sig) return; v.dataset.sig=sig;
+  const MODES=[['allow','Allow','Let every call to this CLI through'],['ask_valiron','Ask Valiron',"Decide by the agent's Valiron trust rating — risky or unknown agents ask you"],['ask_human','Ask Human','Hold every call for your approval'],['deny','Deny','Refuse every call to this CLI']];
+  const INSP=[['off','Off','Gate by destination host only — no payload decoding'],['strict','Strict',"Decode TLS and judge each request by its decoded action; block what can't be inspected"],['lenient','Lenient',"Decode TLS like Strict, but fall back to host-level gating when a connection can't be inspected"]];
+  let html=`<div class="wrap wide"><div class="head"><div class="h-eyebrow">Coverage</div><h1 class="h1">Guards</h1><p class="h-sub">Every rule Agent.G enforces — preset CLIs and custom destinations — how each call is gated, and whether the payload is decoded to decide on the action itself.</p></div>`;
+  try{ if(!localStorage.getItem('agentg_guards_note')) html+=`<div class="note"><span class="nt">Protected CLIs are now <b>Guards</b> — same rules, and now any host can have one.</span><button class="rowact" data-dismissnote>Got it</button></div>`; }catch(e){}
+  html+=`<div class="grid">`;
+  html+=`<div class="card newguard">
+    <div class="ch"><span class="nm" style="color:var(--ink-3)">new guard</span></div>
+    <input class="hostedit" data-ng-hosts data-fk="ng:hosts" placeholder="api.foo.com, *.foo.com" aria-label="Host patterns, comma separated — any destination">
+    <input class="hostedit" data-ng-name data-fk="ng:name" placeholder="name (optional) — or a CLI like aws" aria-label="Guard name, optional">
+    <div class="seglbl">Gate</div><div class="seg" data-ng-gate>
+      <button type="button" data-v="allow" aria-pressed="false">Allow</button><button type="button" data-v="ask_valiron" class="on" aria-pressed="true">Ask Valiron</button><button type="button" data-v="ask_human" aria-pressed="false">Ask Human</button><button type="button" data-v="deny" aria-pressed="false">Deny</button>
+    </div>
+    <button class="btn protect" data-ng-create data-fk="ng:create" style="padding:9px 16px;font-size:13px;min-width:0;margin-top:14px">Create guard</button>
+  </div>`;
+  D.clis.forEach(c=>{
+    const ins=c.inspection||'off', custom=c.origin==='custom';
+    html+=`<div class="card" data-cli="${esc(c.cli)}">
+      <div class="ch"><span class="nm">${esc(c.cli)}</span>${custom?'<span class="badge offb" title="Operator-defined guard — its host patterns are yours to edit">custom</span>':''}<span class="badge ${ins==='strict'?'on':ins==='lenient'?'len':'offb'}" title="${ins!=='off'?'Decode TLS and judge each call by its decoded action':'Gating by destination host only'}">${ins!=='off'?'inspecting':'host-level'}</span></div>
+      ${custom?`<div class="hosts editable" data-edithosts="${esc(c.cli)}" data-fk="eh:${esc(c.cli)}" title="Click to edit host patterns" role="button" tabindex="0">${esc((c.hosts||[]).join('  ·  ')||'—')}</div>`
+        :`<div class="hosts">${esc((c.hosts||[]).join('  ·  ')||'—')}</div>`}
+      <div class="seglbl">Gate</div><div class="seg" data-seg="mode">${MODES.map(m=>`<button data-v="${m[0]}" data-fk="${esc(c.cli)}:mode:${m[0]}" aria-pressed="${c.mode===m[0]}" class="${c.mode===m[0]?'on':''}" title="${m[2]}">${m[1]}</button>`).join('')}</div>
+      <div class="seglbl">Payload inspection</div><div class="seg green" data-seg="insp">${INSP.map(m=>`<button data-v="${m[0]}" data-fk="${esc(c.cli)}:insp:${m[0]}" aria-pressed="${ins===m[0]}" class="${ins===m[0]?'on':''}" title="${m[2]}">${m[1]}</button>`).join('')}</div>
+      ${custom?`<div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="rowact" data-removeguard="${esc(c.cli)}" data-fk="rg:${esc(c.cli)}">Remove guard</button></div>`:''}
+    </div>`;
+  });
+  html+=`</div>`;
+  if(D.suggestions.length){ html+=`<h2 class="section-h">Detected, not yet guarded<span class="c">${D.suggestions.length}</span></h2><div class="rowlist">`+D.suggestions.map(s=>{
+    const ev=s.evidence||{};
+    return `<div class="rowg"><div class="rnm"><span class="nm">${esc(s.cli)}</span>${s.custom?'<span class="badge offb">custom</span>':''}</div>
+      <div class="rmid"><div class="hosts">${esc((s.hosts||[]).join('  ·  '))}</div>
+      ${ev.connects?`<div class="ev">seen <b>${ev.connects}×</b>${ev.firstSeen?' since '+rel(ev.firstSeen):''} · <b>${ev.agents||0}</b> agent${ev.agents===1?'':'s'} · ${fmtB(ev.bytes||0)}</div>`:''}</div>
+      <button class="rowact guard" data-add="${esc(s.cli)}"${s.custom?` data-addhosts="${esc((s.hosts||[]).join(','))}"`:''} data-fk="add:${esc(s.cli)}" title="Start guarding ${esc(s.cli)}">${s.custom?'Guard':'Protect'} ${esc(s.cli)}</button></div>`;
+  }).join('')+`</div>`; }
+  const presets=D.presets||[];
+  if(presets.length){ html+=`<h2 class="section-h">Preset library<span class="c">${presets.length}</span></h2><div class="rowlist">`+presets.map(s=>`<div class="rowg"><div class="rnm"><span class="nm">${esc(s.cli)}</span></div><div class="rmid"><div class="hosts">${esc((s.hosts||[]).join('  ·  '))}</div></div><button class="rowact guard" data-add="${esc(s.cli)}" data-fk="add:${esc(s.cli)}" title="Start guarding ${esc(s.cli)}">Protect ${esc(s.cli)}</button></div>`).join('')+`</div>`; }
+  html+=`</div>`;
+  const keep={}; ['[data-ng-hosts]','[data-ng-name]'].forEach(q=>{ const el=v.querySelector(q); if(el) keep[q]=el.value; });
+  const keepGate=(v.querySelector('[data-ng-gate] .on')||{}).dataset?(v.querySelector('[data-ng-gate] .on')||{}).dataset.v:null;
+  setHTML(v,html);
+  Object.entries(keep).forEach(([q,val])=>{ const el=v.querySelector(q); if(el&&val) el.value=val; });
+  if(keepGate){ v.querySelectorAll('[data-ng-gate] button').forEach(b=>{ const on=b.dataset.v===keepGate; b.classList.toggle('on',on); b.setAttribute('aria-pressed',String(on)); }); }
+  const ngGate=v.querySelector('[data-ng-gate]');
+  if(ngGate) ngGate.querySelectorAll('button').forEach(b=>b.onclick=()=>ngGate.querySelectorAll('button').forEach(x=>{ x.classList.toggle('on',x===b); x.setAttribute('aria-pressed',String(x===b)); }));
+  const ngCreate=v.querySelector('[data-ng-create]');
+  if(ngCreate) ngCreate.onclick=async()=>{
+    const hosts=(v.querySelector('[data-ng-hosts]').value||'').split(',').map(h=>h.trim()).filter(Boolean);
+    const name=(v.querySelector('[data-ng-name]').value||'').trim();
+    const mode=((v.querySelector('[data-ng-gate] .on')||{}).dataset||{}).v||'ask_valiron';
+    if(!hosts.length&&!name){ toast('Name a CLI or give at least one host pattern','warn'); return; }
+    const body=hosts.length?{hosts,mode}:{name,mode};
+    if(name&&hosts.length) body.name=name;
+    try{ const r=await api('POST','/api/clis',body);
+      toast(`Guarding ${r.cli} — ${mode.replace(/_/g,' ')}`); v.dataset.sig=''; poll(); }
+    catch(e){ toast(e&&e.pattern?`Invalid host pattern: ${e.pattern}`:errText(e,'Could not create the guard'),'err'); }
+  };
+  v.querySelectorAll('.card[data-cli]').forEach(card=>{
+    const cli=card.dataset.cli;
+    card.querySelector('[data-seg=mode]').querySelectorAll('button').forEach(b=>b.onclick=async()=>{ try{ await api('POST',`/api/clis/${encodeURIComponent(cli)}/mode`,{mode:b.dataset.v}); toast(`${cli}: ${b.textContent}`); poll(); }catch(e){ toast(errText(e,`Could not change the ${cli} gate`),'err'); } });
+    card.querySelector('[data-seg=insp]').querySelectorAll('button').forEach(b=>b.onclick=async()=>{ try{ await api('POST',`/api/clis/${encodeURIComponent(cli)}/inspect`,{inspection:b.dataset.v}); toast(`${cli} inspection: ${b.textContent}`,b.dataset.v==='off'?'warn':''); poll(); }catch(e){ toast(errText(e,`Could not change ${cli} inspection`),'err'); } });
+  });
+  v.querySelectorAll('[data-add]').forEach(b=>b.onclick=async()=>{ try{
+    const body=b.dataset.addhosts?{name:b.dataset.add,hosts:b.dataset.addhosts.split(',')}:{name:b.dataset.add};
+    await api('POST','/api/clis',body); toast(`Now guarding ${b.dataset.add}`); poll(); }catch(e){ toast(errText(e,`Could not start guarding ${b.dataset.add}`),'err'); } });
+  const note=v.querySelector('[data-dismissnote]'); if(note) note.onclick=()=>{ try{ localStorage.setItem('agentg_guards_note','1'); }catch(e){} v.dataset.sig=''; renderClis(); };
+  v.querySelectorAll('[data-removeguard]').forEach(b=>b.onclick=async()=>{ try{ await api('DELETE',`/api/clis/${encodeURIComponent(b.dataset.removeguard)}`); toast(`${b.dataset.removeguard} guard removed`,'warn'); poll(); }catch(e){ toast(errText(e,'Could not remove the guard'),'err'); } });
+  v.querySelectorAll('[data-edithosts]').forEach(el=>{
+    const open=()=>{
+      const cli=el.dataset.edithosts, cur=(D.clis.find(c=>c.cli===cli)||{}).hosts||[];
+      const inp=$h(`<input class="hostedit" data-fk="he:${esc(cli)}" value="${esc(cur.join(', '))}" aria-label="Host patterns for ${esc(cli)}, comma separated">`);
+      el.replaceWith(inp); inp.focus();
+      inp.onkeydown=async(e)=>{
+        if(e.key==='Escape'){ v.dataset.sig=''; renderClis(); return; }
+        if(e.key!=='Enter') return;
+        const hosts=inp.value.split(',').map(h=>h.trim()).filter(Boolean);
+        try{ await api('POST',`/api/clis/${encodeURIComponent(cli)}/hosts`,{hosts}); toast(`${cli} hosts updated`); v.dataset.sig=''; poll(); }
+        catch(err){ toast(errText(err,'Could not update hosts'),'err'); }
+      };
+    };
+    el.onclick=open; el.onkeydown=(e)=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); open(); } };
+  });
+}
+
+/* ── Sources — registered agents plus machine-recognized apps ── */
+let SRC_ARM=null;
+function agentDetailRow(a){
+  const d=D.agentDetail&&D.agentDetail.agentId===a.agentId?D.agentDetail:null;
+  if(!d) return `<tr class="agdetail"><td colspan="5"><div class="adetail" style="color:var(--ink-3);font-size:12.5px">loading…</div></td></tr>`;
+  const hosts=(d.hosts||[]).slice(0,12).map(h=>`<div class="dhost"><span class="hostcell">${esc(h.host)}</span><span class="obst ${h.guarded?'guarded':'unguarded'}">${h.guarded?'guarded':'unguarded'}</span><span style="margin-left:auto;color:var(--ink-3);font-variant-numeric:tabular-nums">${h.connects}×</span><span style="color:var(--ink-3)">${rel(h.lastSeen||0)}</span></div>`).join('');
+  const feed=(d.feed||[]).slice(0,10).map(f=>`<div class="feedline"><span class="ft">${clockt(f.ts)}</span><b>${esc(f.cli||'—')}</b><span class="fh">${esc(f.host)}${f.port?':'+f.port:''}</span><span></span></div>`).join('');
+  const dec=(d.decisions||[]).slice(0,8).map(e=>`<div class="feedline"><span class="ft">${clockt(e.ts)}</span><b style="color:${e.decision==='allowed'?'var(--green-ink)':'var(--red-ink)'}">${e.decision}</b><span class="fh">${esc(e.action||e.host||'')}</span><span style="color:var(--ink-3)">${esc((e.reason||'').replace(/_/g,' '))}</span></div>`).join('');
+  return `<tr class="agdetail"><td colspan="5"><div class="adetail">
+    <h3>Destinations · ${(d.hosts||[]).length}</h3>${hosts||'<div style="color:var(--ink-3);font-size:12.5px;padding:4px 0">none observed yet</div>'}
+    ${feed?`<h3 style="margin-top:14px">Recent connections</h3>${feed}`:''}
+    ${dec?`<h3 style="margin-top:14px">Recent decisions</h3>${dec}`:''}
+  </div></td></tr>`;
+}
+function renderAgents(){
+  const v=document.getElementById('view'); const ag=D.agents||[], sources=D.sources||[];
+  const sig='sources|'+(D.agentSel||'')+'|'+SRC_ARM+'|'+JSON.stringify(ag)+'|'+JSON.stringify(sources)+'|'+(D.agentDetail?D.agentDetail.agentId+(D.agentDetail.feed||[]).length:'');
+  if(v.dataset.sig===sig)return; v.dataset.sig=sig;
+  const activeN=ag.filter(a=>a.active).length, agentLikeN=sources.filter(s=>s.agentLike).length;
+  const row=a=>{
+    const unid=a.agentId==='_unattributed';
+    return `<tr class="agrow ${D.agentSel===a.agentId?'sel':''}" data-agent="${esc(a.agentId)}" data-fk="ag:${esc(a.agentId)}" role="button" tabindex="0" aria-expanded="${D.agentSel===a.agentId}">
+      <td><span class="adot ${a.active?'on':''}" title="${a.active?'active in the last 2 minutes':'quiet'}"></span><span class="hostcell">${unid?'<span class="unid">unidentified</span>':esc(a.agentId)}</span>${a.name&&a.name!==a.agentId?` <span style="color:var(--ink-3)">· ${esc(a.name)}</span>`:''}${!a.registered&&!unid&&a.connects?'<span class="newtag">unregistered</span>':''}</td>
+      <td>${a.trust?`<span class="chip">${a.trust.tier?`tier <b>${esc(a.trust.tier)}</b> `:''}${a.trust.risk?`<b class="${gradeClass(a.trust.risk)}">${esc(a.trust.risk)}</b> `:''}${a.trust.route?`<b>${esc(a.trust.route)}</b>`:''}</span>`:'<span style="color:var(--ink-3)">not rated</span>'}</td>
+      <td style="font-variant-numeric:tabular-nums">${a.connects||0}</td>
+      <td style="font-variant-numeric:tabular-nums">${a.destinations||0}</td>
+      <td style="color:var(--ink-3);white-space:nowrap">${a.lastSeen?rel(a.lastSeen):'never'}</td></tr>`+(D.agentSel===a.agentId?agentDetailRow(a):'');
+  };
+  const agentsBody= ag.length
+    ? `<div class="tablewrap"><table class="rmtable"><thead><tr><th>Agent</th><th>Valiron</th><th>Connects</th><th>Destinations</th><th>Last seen</th></tr></thead><tbody>${ag.map(row).join('')}</tbody></table></div>`
+    : `<div class="rempty">No jailed agent traffic yet. Launch one through KEYRING:<br><span class="mono" style="display:inline-block;margin-top:8px">keyring run --agent &lt;id&gt; -- &lt;your agent command&gt;</span></div>`;
+  const srcRow=s=>{
+    const led=s.ledger||{}, guarded=led.guardedTouches||0, adopted=s.adopted||null;
+    const st=adopted?(adopted.shimLost?['unguarded','shim lost','The adopted shim no longer reports — re-adopt to restore coverage']
+        :(adopted.awaitingRelaunch?['watching','awaiting relaunch','Adopted — coverage begins the next time the app launches']
+        :['guarded','adopted','Runs inside the jail']))
+      :(s.agentLike&&guarded?['unguarded','adopt suggested','Behaves like an agent and already touches guarded hosts']
+      :['ignored','recognized','Observed and attributed — not governed']);
+    const canAdopt=!adopted||adopted.shimLost;
+    return `<tr>
+      <td><div class="srcline"><span class="srcname editable" data-source-rename="${esc(s.srcId)}" data-fk="sn:${esc(s.srcId)}" role="button" tabindex="0" title="Rename ${esc(s.srcId)}">${esc(s.name||s.processName||s.srcId)}</span>${s.agentLike?'<span class="newtag" title="looks like an agent — this source talks to model API hosts">agent-like</span>':''}</div>
+        <div class="srcpath" title="${esc(s.executablePath||'')}">&lrm;${esc(s.executablePath||'unattributed path')}&lrm;</div></td>
+      <td><span class="hostcell">${esc(s.srcId)}</span>${!s.signed?' <span class="tag plain" title="Unsigned source lowers attribution confidence">unsigned</span>':''}${s.predecessor?' <span class="tag plain" title="Same path, different binary — treated as a new source">binary changed</span>':''}
+        <div class="gmeta" style="margin-top:4px">attributed by <b>${esc(s.attributionMethod||'socket lookup')}</b> · <span title="Valiron doesn't grade apps — only registered agents carry trust ratings">Valiron <b>—</b></span></div></td>
+      <td class="srcled" title="destinations · touches to guarded hosts · bytes observed"><b>${led.hosts||0}</b> hosts · <b>${guarded}</b> guarded · ${fmtB(led.bytes||0)}</td>
+      <td><span class="obst ${st[0]}" title="${st[2]}">${st[1]}</span></td>
+      <td>${canAdopt?`<button class="rowact guard" data-adopt-source="${esc(s.srcId)}" data-fk="adopt:${esc(s.srcId)}">${SRC_ARM===s.srcId?'Press again to adopt':'Adopt…'}</button>`:''}</td>
+    </tr>`;
+  };
+  const sourcesBody=sources.length
+    ? `<div class="tablewrap"><table class="rmtable"><thead><tr><th>Source</th><th>Evidence</th><th>Activity</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>${sources.map(srcRow).join('')}</tbody></table></div>`
+    : `<div class="rempty">No app sources recognized yet. Machine observing will surface agents launched outside <span class="mono">keyring run</span> here.</div>`;
+  setHTML(v,`<div class="wrap wide"><div class="head"><div class="h-eyebrow">Live roster</div><h1 class="h1">Sources</h1><p class="h-sub">Agents stay first. Machine-recognized apps appear as evidence-only sources until you explicitly adopt them into the jail.</p></div>
+    <div class="summary">
+      <div class="sumstat pass"><span class="n">${activeN}</span><span class="l">agents active</span></div>
+      <div class="sumstat"><span class="n">${sources.length}</span><span class="l">app sources</span></div>
+      <div class="sumstat held"><span class="n">${agentLikeN}</span><span class="l">look like agents</span></div>
+    </div>
+    <div class="panel"><h2 class="ph">Agents<span class="c">${ag.length}</span></h2>${agentsBody}</div>
+    <div class="panel mt"><h2 class="ph">Apps<span class="c">${sources.length} recognized · facts only · no trust grades</span></h2>${sourcesBody}</div></div>`);
+  v.querySelectorAll('tr.agrow').forEach(tr=>{
+    const open=()=>{
+      const id=tr.dataset.agent;
+      D.agentSel=D.agentSel===id?null:id; D.agentDetail=null;
+      if(D.agentSel) api('GET','/api/agents?id='+encodeURIComponent(id)).then(d=>{ D.agentDetail=d; v.dataset.sig=''; renderAgents(); }).catch(()=>{});
+      v.dataset.sig=''; renderAgents();
+    };
+    tr.onclick=open; tr.onkeydown=(e)=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); open(); } };
+  });
+  v.querySelectorAll('[data-source-rename]').forEach(el=>{
+    const open=()=>{
+      const id=el.dataset.sourceRename, s=(D.sources||[]).find(x=>x.srcId===id)||{};
+      const inp=$h(`<input class="hostedit" data-fk="sn:${esc(id)}" value="${esc(s.name||s.processName||id)}" aria-label="Source name for ${esc(id)}" style="margin:0;max-width:220px">`);
+      el.replaceWith(inp); inp.focus(); inp.select();
+      inp.onkeydown=async(e)=>{
+        if(e.key==='Escape'){ v.dataset.sig=''; renderAgents(); return; }
+        if(e.key!=='Enter') return;
+        try{ await api('POST',`/api/sources/${encodeURIComponent(id)}`,{name:inp.value.trim()}); toast('Source renamed'); v.dataset.sig=''; poll(); }
+        catch(err){ toast(errText(err,'Could not rename source'),'err'); }
+      };
+      inp.onblur=()=>{ if(document.body.contains(inp)){ v.dataset.sig=''; renderAgents(); } };
+    };
+    el.onclick=open; el.onkeydown=(e)=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); open(); } };
+  });
+  v.querySelectorAll('[data-adopt-source]').forEach(b=>b.onclick=async()=>{
+    const id=b.dataset.adoptSource;
+    if(SRC_ARM!==id){ SRC_ARM=id; toast('Press again to adopt '+id,'warn'); v.dataset.sig=''; renderAgents(); return; }
+    try{ await api('POST',`/api/sources/${encodeURIComponent(id)}/adopt`,{by:'dashboard'}); SRC_ARM=null; toast('Adopted '+id); v.dataset.sig=''; poll(); }
+    catch(err){ toast(errText(err,'Could not adopt source'),'err'); }
+  });
+}
+
+/* ── Policy ── */
+let MACH_ARM=null;
+function renderPolicy(){
+  const v=document.getElementById('view'); const pol=D.trust.policy||{}; const active=pol.profile||'balanced';
+  const grants=D.clis.filter(c=>c.grant), windows=D.clis.filter(c=>c.window&&!c.grant);
+  const sig='policy|'+MACH_ARM+'|'+JSON.stringify(D.machine||{})+'|'+JSON.stringify(pol)+'|'+JSON.stringify(grants.map(g=>[g.cli,g.grant]))+'|'+JSON.stringify(windows.map(w=>[w.cli,w.window]));
+  if(v.dataset.sig===sig)return; v.dataset.sig=sig;
+  const defs={balanced:'Prod routes auto-pass. Sandbox agents ask a human. Untrusted are blocked. Unknown destinations pass and are logged.',strict:'Tightest. Only top-tier prod auto-passes; sandbox is blocked outright. Unknown destinations are blocked.',permissive:'Looser. Throttled prod auto-passes; only the bottom tier is blocked. Unknown destinations pass and are logged.'};
+  const post=pol.unknownHost||'log';
+  const rm=pol.routeMap||{};
+  const MODE_WORD={allow:'Allow',ask_valiron:'Ask Valiron',ask_human:'Ask Human',deny:'Deny'};
+  const grantRows=grants.map(g=>`<div class="grow">
+      <span class="gname">${esc(g.cli)}</span>
+      <span class="gmeta">allowed by <b>${esc(g.grant.by)}</b> · ${rel(g.grant.at)} · reverts to <b>${MODE_WORD[g.grant.revertTo]||esc(g.grant.revertTo)}</b></span>
+      <span class="gexp">${g.grant.exp?`<span class="exp" data-exp="${+g.grant.exp}"></span>`:'until reverted'}</span>
+      <button class="rowact" data-revoke="${esc(g.cli)}" data-fk="rev:${esc(g.cli)}">Revert now</button>
+    </div>`).join('');
+  const windowRows=windows.map(w=>`<div class="grow">
+      <span class="gname">${esc(w.cli)}</span>
+      <span class="gmeta">approval window · opened by <b>${esc(w.window.by)}</b> · the follow-up burst passes, then the gate reasserts</span>
+      <span class="gexp"><span class="exp" data-exp="${+w.window.until}"></span></span><span></span>
+    </div>`).join('');
+  const mach=D.machine||{mode:'off'}, mm=mach.mode||'off';
+  const machineButtons=['off','learning','observing','governing'].map(m=>`<button type="button" data-machine-mode="${m}" data-fk="machine:${m}" aria-pressed="${mm===m}" class="${mm===m?'on':''}" title="${m==='learning'?'Observe only for the first 30 minutes; no app holds fire':m==='governing'?'Your guards apply to cooperative apps — Deny refuses, Ask holds for you; unguarded hosts stay observed':m==='observing'?'Observe machine traffic without holds':'Turn machine scope off'}">${MACH_ARM===m?'Press again':m}</button>`).join('');
+  const learning=mm==='learning'&&mach.learning&&mach.learning.until?`<div class="note bg-sink" style="margin:12px 0 0">Learning mode is observe-only · <span class="exp" data-exp="${+mach.learning.until}"></span></div>`:'';
+  const cap=mach.capture||null, capm=cap&&cap.method;
+  const consent=capm==='transparent'
+    ?'Every connection from this Mac will pass through KEYRING. Agent traffic fails closed. Everything else fails open — if KEYRING dies, your Mac stays online.'
+    :capm==='system-proxy'
+    ?'Apps that honor macOS proxy settings route through KEYRING with real hostnames — observed under observing; under governing your guards gate them too (Deny refuses, Ask holds). A full-tunnel VPN that owns the default route bypasses this tier (the watcher still sees those sockets). If KEYRING dies, those apps lose network until you run keyring machine proxy off.'
+    :'Machine scope currently observes — nothing outside the jail is intercepted or held. Agent traffic stays fully governed.';
+  const capture=mm==='off'?'':(capm==='system-proxy'
+    ?`<div class="note" style="margin:12px 0 0;color:var(--ink-3)">capture · <b>system-proxy</b> — cooperative: real hostnames for apps that honor proxy settings; rogue processes still bypass (run the watcher too to see their sockets)</div>`
+    :cap
+    ?`<div class="note" style="margin:12px 0 0;color:var(--ink-3)">capture · <b>${esc(cap.method)}</b> — best-effort socket polling; hosts are IPs and short-lived flows can be missed · <span class="mono">keyring machine proxy on</span> adds real hostnames for cooperative apps</div>`
+    :`<div class="note bg-sink" style="margin:12px 0 0"><span class="d warn"></span> no capture plane attached — machine flows arrive only via <span class="mono">keyring machine watch</span> (or <span class="mono">keyring machine observe</span>)</div>`);
+  setHTML(v,`<div class="wrap"><div class="head"><div class="h-eyebrow">Risk appetite</div><h1 class="h1">Trust policy</h1><p class="h-sub">One switch maps every Valiron route to an action. The same agent can pass under one profile and be held under another.</p></div>
+    <div class="panel" style="margin-bottom:24px"><h2 class="ph">Coverage<span class="c">Machine · ${esc(mm)}</span></h2><div class="pbody">
+      <div class="grow" style="grid-template-columns:1fr"><span class="gmeta">${consent}</span></div>
+      <div class="seglbl">Machine row</div><div class="seg" data-machine-seg>${machineButtons}</div>
+      ${learning}${capture}
+    </div></div>
+    <div class="panel" style="margin-bottom:24px"><h2 class="ph">Standing grants<span class="c">${grants.length+windows.length||'none'}</span></h2><div class="pbody">
+      ${grantRows+windowRows || `<div class="rempty" style="padding:18px">No standing grants. "Approve once" never creates one — grants you make from a decision's <b>Allow…</b> menu land here, with a live timer and a revert.</div>`}
+    </div></div>
+    <div class="pgrid">${['balanced','strict','permissive'].map(p=>`<button type="button" class="pcard ${active===p?'on':''}" data-p="${p}" data-fk="p:${p}" aria-pressed="${active===p}"><svg aria-hidden="true" class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><span class="pn">${p}</span><span class="pd">${defs[p]}</span></button>`).join('')}</div>
+    <div class="panel"><h2 class="ph">Route → action<span class="c">${esc(active)}</span></h2><table class="rmtable"><thead><tr><th>Valiron route</th><th>Action</th><th>Meaning</th></tr></thead><tbody>
+    ${[['prod','production-trusted'],['prod_throttled','prod, rate-limited'],['sandbox','sandboxed, unproven'],['sandbox_only','sandbox-locked']].map(rd=>{const x=rm[rd[0]]||'human';return `<tr><td class="code">${rd[0]}</td><td><span class="v ${x}">${x==='auto'?'auto-pass':x==='block'?'block':'ask human'}</span></td><td style="color:var(--ink-3)">${rd[1]}</td></tr>`;}).join('')}
+    <tr style="border-top:2px solid var(--line-2)"><td class="code">unknown destination</td><td><span class="v ${post==='block'?'block':post==='log'?'auto':'human'}">${post==='block'?'block':post==='log'?'pass + log':'ask human'}</span></td><td style="color:var(--ink-3)">no rule covers the host</td></tr>
+    </tbody></table></div></div>`);
+  v.querySelectorAll('.pcard').forEach(c=>c.onclick=async()=>{ try{ await api('POST','/api/policy',{profile:c.dataset.p}); toast(`Policy: ${c.dataset.p}`); v.dataset.sig=''; poll(); }catch(e){ toast(errText(e,'Could not switch the policy'),'err'); } });
+  v.querySelectorAll('[data-machine-mode]').forEach(b=>b.onclick=async()=>{
+    const mode=b.dataset.machineMode;
+    if(mode!=='off'&&D.machine&&D.machine.mode==='off'&&MACH_ARM!==mode){ MACH_ARM=mode; toast('Press again to enable machine '+mode,'warn'); v.dataset.sig=''; renderPolicy(); return; }
+    try{ await api('POST','/api/machine',{mode,durationMs:mode==='learning'?1800000:undefined,by:'dashboard'}); MACH_ARM=null; toast('Machine '+mode,(mode==='off'?'warn':'')); v.dataset.sig=''; poll(); }
+    catch(e){ toast(errText(e,'Could not change machine mode'),'err'); }
+  });
+  v.querySelectorAll('[data-revoke]').forEach(b=>b.onclick=async()=>{ try{ const r=await api('POST',`/api/clis/${encodeURIComponent(b.dataset.revoke)}/revoke-grant`,{by:'dashboard'}); toast(`${b.dataset.revoke} gate restored to ${MODE_WORD[r.mode]||r.mode}`,'warn'); v.dataset.sig=''; poll(); }catch(e){ toast(errText(e,'Could not revert'),'err'); } });
+}
+
+/* clock + boot */
+function tick(){
+  document.getElementById('clock').textContent=new Date().toLocaleTimeString([],{hour12:false});
+  document.querySelectorAll('.exp[data-exp]').forEach(e=>{
+    const ms=+e.dataset.exp-Date.now();
+    if(ms<=0){ e.textContent='expired'; e.classList.add('soon'); return; }
+    const s=Math.floor(ms/1000);
+    e.textContent='expires in '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+    e.classList.toggle('soon',s<60);
+  });
+}
+setInterval(tick,1000); tick();
+poll(); setInterval(poll,1200);
+</script>
+</body>
+</html>
